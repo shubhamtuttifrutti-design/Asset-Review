@@ -1185,7 +1185,12 @@
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_STATE));
         if (saved && typeof saved === 'object') {
-          return { ...base, ...saved, dateISO: getTodayISO() };
+          return {
+            ...base,
+            ...saved,
+            specs: { ...DEFAULT_SPECS, ...(saved.specs || {}) },
+            dateISO: getTodayISO(),
+          };
         }
       } catch (_) {}
       return base;
@@ -1253,6 +1258,9 @@
       updateScopeHintText();
       renderQueueStrip();
       syncMetadataUI();
+      syncPreviewText();
+      renderBubbles();
+      renderSpecsHud();
     }
 
     function updateScopeHintText() {
@@ -1410,19 +1418,22 @@
         categories[key].push(val);
         saveCategories();
       }
-      state[key] = val;
-      saveState();
+      onSelectCategory(key, val);
       renderDropdownControls();
-      syncPreviewText();
       showToast(`Added "${val}"`);
     }
 
     function removeCurrentCategory(key) {
       const list = categories[key] || [];
       if (list.length <= 1) return;
-      const removed = state[key];
+      const activeItem = activeIndex >= 0 ? queue[activeIndex] : null;
+      const removed = key === 'dept' ? getEffectiveDept(activeItem) : state[key];
       categories[key] = list.filter(x => x !== removed);
-      state[key] = categories[key][0];
+      const fallback = categories[key][0];
+      state[key] = fallback;
+      if (key === 'dept') {
+        queue.forEach(it => { if (it.customDept === removed) it.customDept = null; });
+      }
       saveCategories();
       saveState();
       renderDropdownControls();
@@ -1650,7 +1661,8 @@
       } else {
         getScopedTargets().forEach(it => { it.customTris = parsed; it.customRawNotes = null; });
       }
-      document.getElementById('trisFormattedPreview').textContent = formatTrisLabel(parsed) || 'Off';
+      const sp = getEffectiveSpecs(activeIndex >= 0 ? queue[activeIndex] : null);
+      document.getElementById('trisFormattedPreview').textContent = formatTrisLabel(parsed, sp.meshUnit) || 'Off';
       syncPreviewText();
     }
 
@@ -2222,10 +2234,13 @@
     function onBubbleDblClick(e, id) {
       e.stopPropagation();
       activeBubbleId = id;
-      const b = findBubbleInActive(id);
-      if (!b) return;
-      const nextText = prompt('Edit bubble text:', b.text);
-      if (nextText !== null) updateSelectedBubble('text', nextText.trim() || 'Note');
+      setSidebarTab('bubbles');
+      renderBubbles();
+      const input = document.getElementById('inBubbleText');
+      if (input) {
+        input.focus();
+        input.select();
+      }
     }
 
     function renderBubbles() {
@@ -2705,14 +2720,14 @@
         if (isVideoFile(file)) {
           const videoUrl = URL.createObjectURL(file);
           const v = document.createElement('video');
-          v.preload = 'metadata';
+          v.preload = 'auto';
           v.muted = true;
           v.playsInline = true;
-          v.onerror = () => { URL.revokeObjectURL(videoUrl); finishOne(); };
-          v.onloadeddata = () => {
-            v.currentTime = Math.min(0.15, (v.duration || 1) * 0.1);
-          };
-          v.onseeked = () => {
+          let captured = false;
+
+          const captureThumb = () => {
+            if (captured) return;
+            captured = true;
             const tc = document.createElement('canvas');
             tc.width = 192;
             tc.height = 108;
@@ -2721,16 +2736,20 @@
             tctx.fillRect(0, 0, 192, 108);
             const vw = v.videoWidth || 1920, vh = v.videoHeight || 1080;
             const r = Math.min(192 / vw, 108 / vh);
-            tctx.drawImage(v, (192 - vw * r) / 2, (108 - vh * r) / 2, vw * r, vh * r);
+            try { tctx.drawImage(v, (192 - vw * r) / 2, (108 - vh * r) / 2, vw * r, vh * r); } catch (_) {}
+            const thumbData = tc.toDataURL('image/jpeg', 0.8);
+            const thumbImg = new Image();
+            thumbImg.src = thumbData;
             newItems[idx] = {
               id: Date.now() + Math.random(),
               kind: 'video',
               file,
               name: file.name,
               baseName,
-              src: tc.toDataURL('image/jpeg', 0.8),
+              src: thumbData,
+              thumbImg,
               videoUrl,
-              duration: v.duration || 0,
+              duration: isFinite(v.duration) ? v.duration : 0,
               width: vw,
               height: vh,
               selected: true,
@@ -2739,6 +2758,8 @@
               customNote: null,
               customRawNotes: null,
               customVersion: null,
+              customDept: null,
+              customStatus: null,
               customSpecs: null,
               bubbles: structuredClone(state.globalBubbles || []),
               zoom: state.zoom ?? 1,
@@ -2747,6 +2768,18 @@
             };
             addedCount++;
             finishOne();
+          };
+
+          v.onerror = () => { if (!captured) { captured = true; URL.revokeObjectURL(videoUrl); finishOne(); } };
+          v.onloadeddata = () => {
+            const targetT = (isFinite(v.duration) && v.duration > 0.2) ? Math.min(0.15, v.duration * 0.1) : 0;
+            if (targetT <= 0.01 || Math.abs(v.currentTime - targetT) < 0.01) {
+              captureThumb();
+            } else {
+              v.onseeked = captureThumb;
+              v.currentTime = targetT;
+              setTimeout(captureThumb, 600);
+            }
           };
           v.src = videoUrl;
         } else {
@@ -2872,7 +2905,7 @@
           <img src="${item.src}" class="w-full h-full object-cover" alt="${escapeHtml(item.name)}" />
           <div class="absolute top-0.5 left-0.5 flex items-center gap-0.5">
             ${editScope === 'custom' ? `<input type="checkbox" ${item.selected ? 'checked' : ''} onclick="toggleItemCustomSelect(event, ${idx})"
-              class="accent-[#facc15] w-3.5 h-3.5 cursor-pointer" title="Include in Custom scope" />` : ''}
+              class="accent-[#facc15] w-4 h-4 cursor-pointer rounded shadow" title="Include in Pick scope" />` : ''}
             <span class="px-1 rounded bg-black/75 text-[8px] font-mono text-[#facc15]">${idx + 1}</span>
             ${idx > 0 ? `<button onclick="moveQueueItem(event, ${idx}, -1)" title="Move left"
               class="w-4 h-4 rounded bg-black/80 hover:bg-zinc-700 text-white text-[8px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition">◀</button>` : ''}
@@ -3399,6 +3432,8 @@
         const vEl = document.getElementById('activeRenderVideo');
         if (vEl && vEl.readyState >= 2) {
           paintSlateFrame(ctx, W, H, item, vEl, item.width, item.height);
+        } else if (item.thumbImg && item.thumbImg.complete) {
+          paintSlateFrame(ctx, W, H, item, item.thumbImg, item.width, item.height);
         } else {
           paintSlateFrame(ctx, W, H, item, null, 0, 0);
         }
@@ -3538,8 +3573,10 @@
       let lastDraw = 0;
 
       const tickProgress = () => {
-        if (onProgress && vid.duration) {
-          onProgress(Math.min(1, vid.currentTime / vid.duration), vid.currentTime, vid.duration);
+        if (onProgress) {
+          const dur = (isFinite(vid.duration) && vid.duration > 0) ? vid.duration : 0;
+          const pct = dur ? Math.min(1, vid.currentTime / dur) : 0;
+          onProgress(pct, vid.currentTime, dur);
         }
       };
 
@@ -3621,9 +3658,11 @@
         const versionStr = getEffectiveVersion(item);
         const { blob, ext } = await renderVideoItemToBlob(item, (p, curSec, durSec) => {
           const v = Math.round(p * 100);
-          lbl.textContent = `Rendering Video (${formatDuration(curSec)} / ${formatDuration(durSec)}): ${assetName}`;
-          bar.style.width = `${v}%`;
-          pct.textContent = `${v}%`;
+          lbl.textContent = durSec > 0
+            ? `Rendering Video (${formatDuration(curSec)} / ${formatDuration(durSec)}): ${assetName}`
+            : `Rendering Video (${formatDuration(curSec)}): ${assetName}`;
+          bar.style.width = `${durSec > 0 ? v : 50}%`;
+          pct.textContent = durSec > 0 ? `${v}%` : `${formatDuration(curSec)}`;
         });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -3888,6 +3927,10 @@
       else if (e.key === 'Delete') {
         if (activeBubbleId) { e.preventDefault(); deleteSelectedBubble(); }
         else if (activeIndex >= 0) { e.preventDefault(); removeQueueItem(null, activeIndex); }
+      }
+      else if (e.key === ' ' && activeIndex >= 0 && queue[activeIndex]?.kind === 'video') {
+        e.preventDefault();
+        toggleVideoPlay();
       }
       else if (e.key.toLowerCase() === 'r' && activeIndex >= 0) { e.preventDefault(); resetFraming(); }
       else if (e.key.toLowerCase() === 'b') { e.preventDefault(); addBubble(); }
