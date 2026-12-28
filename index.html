@@ -139,6 +139,16 @@
     #slateFrame.portrait-mode .slate-ftr-val { font-size: clamp(7.5px, 2.05cqw, 17px); }
     #slateFrame.portrait-mode .slate-ftr-val.is-long { font-size: clamp(7px, 1.7cqw, 14px); }
     #slateFrame.portrait-mode .slate-ftr-val.is-xlong { font-size: clamp(6.5px, 1.45cqw, 12px); }
+    /* Spotlight tour highlight ring */
+    #tourSpotlight {
+      position: fixed;
+      z-index: 70;
+      border: 2px solid #facc15;
+      border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.72), 0 0 24px rgba(250, 204, 21, 0.45);
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden">
@@ -156,36 +166,48 @@
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
-      <button onclick="copyCurrentImage()" title="Copy current frame as PNG to clipboard"
-        class="px-3 py-2 rounded-lg text-xs font-semibold text-zinc-200 bg-[#22252d] hover:bg-[#2d313c] border border-[#323642] transition hidden md:flex items-center gap-1.5">
-        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2">
-          <rect x="9" y="9" width="13" height="13" rx="2"/>
-          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
-        </svg>
-        <span>Copy PNG</span>
+      <button onclick="startTour(true)" title="Start 5-step interactive tutorial"
+        class="px-2.5 py-2 rounded-lg text-xs font-semibold text-[#facc15] bg-[#facc15]/10 hover:bg-[#facc15]/20 border border-[#facc15]/35 transition flex items-center gap-1">
+        <span>▶</span>
+        <span class="hidden sm:inline">Tour</span>
       </button>
-      <button id="btnDownloadVideo" onclick="downloadCurrentVideo()" title="Export active video with slate &amp; bubbles"
-        class="hidden px-3 py-2 rounded-lg text-xs font-bold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/50 transition items-center gap-1.5">
-        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2">
-          <polygon points="5 3 19 12 5 21 5 3"/>
-        </svg>
-        <span>Export Video</span>
+      <button onclick="openHelpModal()" title="Help, workflow guide &amp; shortcuts (?)"
+        class="px-2.5 py-2 rounded-lg text-xs font-semibold text-zinc-200 bg-[#22252d] hover:bg-[#2d313c] border border-[#323642] transition flex items-center gap-1">
+        <span class="w-4 h-4 rounded-full bg-[#facc15]/20 text-[#facc15] text-[10px] font-mono font-bold flex items-center justify-center">?</span>
+        <span class="hidden sm:inline">Help</span>
       </button>
-      <button onclick="downloadCurrentPNG()" title="Download current slate PNG (Ctrl+S)"
-        class="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-[#262a33] hover:bg-[#323744] border border-[#facc15]/60 transition flex items-center gap-1.5">
-        <svg viewBox="0 0 24 24" class="w-4 h-4 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2">
-          <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
-        </svg>
-        <span>Download PNG</span>
-      </button>
-      <button id="btnBatchExport" onclick="batchExportZip()"
-        class="px-4 py-2 rounded-lg text-xs font-extrabold text-black bg-[#facc15] hover:bg-yellow-300 active:scale-[0.98] transition flex items-center gap-1.5 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
-        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-        </svg>
-        <span>Batch Export ZIP</span>
-        <span id="batchCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded bg-black/15 text-[10px] font-mono">0</span>
-      </button>
+      <div id="exportButtonsGroup" class="flex items-center gap-2">
+        <button onclick="copyCurrentImage()" title="Copy current frame as PNG to clipboard"
+          class="px-3 py-2 rounded-lg text-xs font-semibold text-zinc-200 bg-[#22252d] hover:bg-[#2d313c] border border-[#323642] transition hidden md:flex items-center gap-1.5">
+          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="9" y="9" width="13" height="13" rx="2"/>
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+          </svg>
+          <span>Copy PNG</span>
+        </button>
+        <button id="btnDownloadVideo" onclick="downloadCurrentVideo()" title="Export active video with slate &amp; bubbles"
+          class="hidden px-3 py-2 rounded-lg text-xs font-bold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/50 transition items-center gap-1.5">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <span>Export Video</span>
+        </button>
+        <button onclick="downloadCurrentPNG()" title="Download current slate PNG (Ctrl+S)"
+          class="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-[#262a33] hover:bg-[#323744] border border-[#facc15]/60 transition flex items-center gap-1.5">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+          </svg>
+          <span>Download PNG</span>
+        </button>
+        <button id="btnBatchExport" onclick="batchExportZip()"
+          class="px-4 py-2 rounded-lg text-xs font-extrabold text-black bg-[#facc15] hover:bg-yellow-300 active:scale-[0.98] transition flex items-center gap-1.5 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          <span>Batch Export ZIP</span>
+          <span id="batchCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded bg-black/15 text-[10px] font-mono">0</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -373,7 +395,7 @@
       </div>
 
       <!-- BATCH QUEUE THUMBNAIL STRIP -->
-      <section class="w-full max-w-[1160px] mx-auto bg-[#181a1f] border border-[#272a32] rounded-xl p-2.5 shrink-0">
+      <section id="batchQueueSection" class="w-full max-w-[1160px] mx-auto bg-[#181a1f] border border-[#272a32] rounded-xl p-2.5 shrink-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2">
             <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-[#facc15]">Batch Queue</span>
@@ -408,33 +430,37 @@
       </section>
     </main>
 
-    <!-- RIGHT SIDEBAR: TABBED CONTROLS -->
-    <aside class="w-full lg:w-[340px] xl:w-[360px] shrink-0 bg-[#15171c] border-t lg:border-t-0 lg:border-l border-[#272a32] flex flex-col overflow-hidden">
+    <!-- RIGHT SIDEBAR: CLEAR WORKFLOW TABS + EDIT TARGET -->
+    <aside class="w-full lg:w-[345px] xl:w-[365px] shrink-0 bg-[#15171c] border-t lg:border-t-0 lg:border-l border-[#272a32] flex flex-col overflow-hidden">
 
-      <!-- SCOPE BAR (ALL / SINGLE / CUSTOM) -->
-      <div class="shrink-0 p-3 border-b border-[#23262e] bg-[#13151a] space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-[9px] font-mono uppercase tracking-wider text-zinc-400 font-bold">Apply Edits To</span>
-          <span id="scopeHint" class="text-[9px] font-mono text-[#facc15]">All queued items</span>
-        </div>
-        <div class="grid grid-cols-3 gap-1 bg-[#0e1014] p-1 rounded-md border border-[#272a32]">
-          <button onclick="setEditScope('all')" data-scope="all"
-            class="scope-btn px-2 py-1 rounded text-[11px] font-semibold transition bg-[#facc15] text-black">All</button>
-          <button onclick="setEditScope('single')" data-scope="single"
-            class="scope-btn px-2 py-1 rounded text-[11px] font-semibold transition text-zinc-400 hover:text-white">Single</button>
-          <button onclick="setEditScope('custom')" data-scope="custom"
-            class="scope-btn px-2 py-1 rounded text-[11px] font-semibold transition text-zinc-400 hover:text-white">Custom</button>
-        </div>
+      <!-- PRIMARY SIDEBAR TABS (1. SLATE INFO | 2. CALLOUTS | 3. SIZE & 8K) -->
+      <div id="sidebarTabBar" class="shrink-0 grid grid-cols-3 gap-1 p-2 bg-[#111214] border-b border-[#272a32] text-[11px] font-bold">
+        <button onclick="setSidebarTab('meta')" id="tabBtnMeta"
+          class="py-2 px-1.5 rounded-md bg-[#facc15] text-black transition truncate">1. Slate Info</button>
+        <button onclick="setSidebarTab('bubbles')" id="tabBtnBubbles"
+          class="py-2 px-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-[#1b1e25] transition truncate">2. Callouts <span id="bubbleCountPill" class="ml-0.5 px-1 rounded bg-black/25 text-[9px] font-mono">0</span></button>
+        <button onclick="setSidebarTab('canvas')" id="tabBtnCanvas"
+          class="py-2 px-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-[#1b1e25] transition truncate">3. Size &amp; 8K</button>
       </div>
 
-      <!-- SIDEBAR TABS -->
-      <div class="shrink-0 grid grid-cols-3 border-b border-[#272a32] bg-[#15171c] text-[11px] font-bold">
-        <button onclick="setSidebarTab('meta')" id="tabBtnMeta"
-          class="py-2.5 border-b-2 border-[#facc15] text-[#facc15] transition">Metadata</button>
-        <button onclick="setSidebarTab('bubbles')" id="tabBtnBubbles"
-          class="py-2.5 border-b-2 border-transparent text-zinc-400 hover:text-white transition">Bubbles <span id="bubbleCountPill" class="ml-0.5 px-1.5 rounded-full bg-[#262932] text-[9px] font-mono">0</span></button>
-        <button onclick="setSidebarTab('canvas')" id="tabBtnCanvas"
-          class="py-2.5 border-b-2 border-transparent text-zinc-400 hover:text-white transition">Template &amp; 8K</button>
+      <!-- CLEAR TARGET MODE STRIP (DISTINGUISHED FROM TABS) -->
+      <div id="editTargetBar" class="shrink-0 px-3 py-2 border-b border-[#23262e] bg-[#161920] space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="text-[10px] font-mono text-zinc-300 font-semibold">Edit Target:</span>
+            <button onclick="openHelpModal('scope')" title="What do All / This / Pick mean?"
+              class="w-3.5 h-3.5 rounded-full bg-zinc-800 hover:bg-[#facc15]/25 text-zinc-400 hover:text-[#facc15] text-[9px] font-mono flex items-center justify-center">?</button>
+          </div>
+          <div class="flex items-center gap-1 bg-[#0e1014] p-0.5 rounded-md border border-[#2a2e38]">
+            <button onclick="setEditScope('all')" data-scope="all" title="Apply edits to all queued items"
+              class="scope-btn px-2 py-0.5 rounded text-[10px] font-semibold transition bg-[#2c313d] text-[#facc15] border border-[#facc15]/50">All</button>
+            <button onclick="setEditScope('single')" data-scope="single" title="Apply edits only to the current active render"
+              class="scope-btn px-2 py-0.5 rounded text-[10px] font-semibold transition text-zinc-400 hover:text-white">This Only</button>
+            <button onclick="setEditScope('custom')" data-scope="custom" title="Check specific thumbnails in Batch Queue"
+              class="scope-btn px-2 py-0.5 rounded text-[10px] font-semibold transition text-zinc-400 hover:text-white">Pick...</button>
+          </div>
+        </div>
+        <div id="scopeHint" class="text-[10px] font-mono text-zinc-400 truncate">Applies changes to all renders in queue</div>
       </div>
 
       <!-- TAB 1: METADATA (OPTIMIZED COMPACT PRODUCTION LAYOUT) -->
@@ -888,6 +914,116 @@
     </div>
   </div>
 
+  <!-- HELP & SHORTCUTS MODAL -->
+  <div id="helpModal" onclick="if(event.target===this) closeHelpModal()"
+    class="fixed inset-0 z-[65] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-[680px] max-h-[88vh] bg-[#16181d] border border-[#2e3340] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#272a32] flex items-center justify-between bg-[#13151a]">
+        <div class="flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-[#facc15] text-black text-xs font-mono font-extrabold flex items-center justify-center">?</span>
+          <div>
+            <h2 class="text-sm font-bold text-white">Quick Guide &amp; Shortcuts</h2>
+            <p class="text-[11px] font-mono text-zinc-400">3D Asset Review Slate — TuttiFrutti Interactive</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeHelpModal(); startTour(true);"
+            class="px-3 py-1.5 rounded-lg bg-[#facc15] hover:bg-yellow-300 text-black text-xs font-extrabold transition">
+            ▶ Start 5-Step Tour
+          </button>
+          <button onclick="closeHelpModal()" class="w-7 h-7 rounded-lg bg-[#22252d] hover:bg-[#2d313c] text-zinc-300 text-sm">✕</button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <!-- 4-Step Workflow -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="bg-[#111214] p-3 rounded-xl border border-[#262932] space-y-1">
+            <div class="text-[10px] font-mono font-bold text-[#facc15]">STEP 1 · ADD MEDIA</div>
+            <p class="text-zinc-300 leading-relaxed">Images (PNG/JPG/WebP) ya Videos (MP4/WebM) slate par drag &amp; drop karein, <code class="text-[#facc15]">Ctrl+V</code> se paste karein, ya <b>+ Add Images / Videos</b> dabayein.</p>
+          </div>
+          <div class="bg-[#111214] p-3 rounded-xl border border-[#262932] space-y-1">
+            <div class="text-[10px] font-mono font-bold text-[#facc15]">STEP 2 · 1. SLATE INFO</div>
+            <p class="text-zinc-300 leading-relaxed">Studio, Project, Version (<code class="text-[#facc15]">−/+</code>), Review Status, Tris (<code class="text-[#facc15]">26986</code> → <code class="text-[#facc15]">26.986k</code>), aur Game Specs (LODs, Tex, Mats) set karein. Slate par direct click karke bhi text/logo edit kar sakte hain.</p>
+          </div>
+          <div class="bg-[#111214] p-3 rounded-xl border border-[#262932] space-y-1">
+            <div class="text-[10px] font-mono font-bold text-[#facc15]">STEP 3 · 2. CALLOUTS</div>
+            <p class="text-zinc-300 leading-relaxed">Lead feedback dene ke liye <b>+ Add Bubble</b> (ya <code class="text-[#facc15]">B</code>) aur 1-click quick callouts use karein. Bubble ko drag karke image par kahin bhi rakhein.</p>
+          </div>
+          <div class="bg-[#111214] p-3 rounded-xl border border-[#262932] space-y-1">
+            <div class="text-[10px] font-mono font-bold text-[#facc15]">STEP 4 · 3. SIZE &amp; EXPORT</div>
+            <p class="text-zinc-300 leading-relaxed">Aspect ratio (<code class="text-[#facc15]">16:9</code>, <code class="text-[#facc15]">1:1</code>, <code class="text-[#facc15]">9:16</code>) aur max <b>8K</b> choose karke <b>Copy PNG</b>, <b>Download PNG</b>, <b>Export Video</b>, ya <b>Batch Export ZIP</b> karein.</p>
+          </div>
+        </div>
+
+        <!-- Edit Target Explanation -->
+        <div id="helpScopeSection" class="bg-[#111214] p-3.5 rounded-xl border border-[#facc15]/30 space-y-2">
+          <div class="text-[10px] font-mono font-bold uppercase text-[#facc15]">Edit Target: All vs This Only vs Pick...</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+            <div class="bg-[#181a1f] p-2.5 rounded-lg border border-[#262932]">
+              <div class="font-bold text-white mb-0.5">All</div>
+              <div class="text-zinc-400">Jo bhi edit karoge (Tris, Notes, Status, Bubbles) sabhi queued items par apply hoga.</div>
+            </div>
+            <div class="bg-[#181a1f] p-2.5 rounded-lg border border-[#262932]">
+              <div class="font-bold text-white mb-0.5">This Only</div>
+              <div class="text-zinc-400">Sirf abhi screen par active render ka Tris, Note, Dept, Status ya Bubbles change hoga.</div>
+            </div>
+            <div class="bg-[#181a1f] p-2.5 rounded-lg border border-[#262932]">
+              <div class="font-bold text-white mb-0.5">Pick...</div>
+              <div class="text-zinc-400">Batch Queue thumbnails par checkboxes aate hain — sirf checked items ek saath update honge.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Keyboard & Mouse Shortcuts -->
+        <div class="bg-[#111214] p-3.5 rounded-xl border border-[#262932] space-y-2">
+          <div class="text-[10px] font-mono font-bold uppercase text-[#facc15]">Keyboard &amp; Mouse Shortcuts</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Paste image</span><kbd class="font-mono text-[#facc15]">Ctrl+V</kbd>
+            </div>
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Download PNG</span><kbd class="font-mono text-[#facc15]">Ctrl+S</kbd>
+            </div>
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Add Bubble</span><kbd class="font-mono text-[#facc15]">B</kbd>
+            </div>
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Prev / Next</span><kbd class="font-mono text-[#facc15]">← / →</kbd>
+            </div>
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Reset Zoom</span><kbd class="font-mono text-[#facc15]">R / DblClick</kbd>
+            </div>
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Delete selected</span><kbd class="font-mono text-[#facc15]">Del</kbd>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE SPOTLIGHT ONBOARDING TOUR -->
+  <div id="tourBackdrop" class="fixed inset-0 z-[68] hidden"></div>
+  <div id="tourSpotlight" class="hidden"></div>
+  <div id="tourCard" class="fixed z-[75] hidden w-[320px] max-w-[92vw] bg-[#181a1f] border border-[#facc15] rounded-xl shadow-2xl p-4 space-y-2.5">
+    <div class="flex items-center justify-between">
+      <span id="tourStepBadge" class="text-[10px] font-mono font-bold uppercase text-[#facc15]">STEP 1 OF 5</span>
+      <button onclick="endTour(true)" class="text-[11px] font-mono text-zinc-400 hover:text-white">Skip ✕</button>
+    </div>
+    <h3 id="tourTitle" class="text-sm font-bold text-white leading-snug"></h3>
+    <p id="tourBody" class="text-xs text-zinc-300 leading-relaxed"></p>
+    <div class="flex items-center justify-between pt-1 border-t border-[#272a32]">
+      <div id="tourDots" class="flex items-center gap-1"></div>
+      <div class="flex items-center gap-1.5">
+        <button id="tourPrevBtn" onclick="stepTour(-1)"
+          class="px-2.5 py-1 rounded bg-[#23262f] hover:bg-[#313542] text-xs font-semibold text-zinc-200">Back</button>
+        <button id="tourNextBtn" onclick="stepTour(1)"
+          class="px-3 py-1 rounded bg-[#facc15] hover:bg-yellow-300 text-black text-xs font-extrabold">Next →</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // CONFIG, TEMPLATE PRESETS (UP TO 8K) & PERSISTENCE
@@ -1084,17 +1220,31 @@
       document.querySelectorAll('.scope-btn').forEach(btn => {
         const active = btn.dataset.scope === scope;
         btn.className = active
-          ? 'scope-btn px-2 py-1 rounded text-[11px] font-semibold transition bg-[#facc15] text-black'
-          : 'scope-btn px-2 py-1 rounded text-[11px] font-semibold transition text-zinc-400 hover:text-white';
+          ? 'scope-btn px-2 py-0.5 rounded text-[10px] font-semibold transition bg-[#2c313d] text-[#facc15] border border-[#facc15]/50'
+          : 'scope-btn px-2 py-0.5 rounded text-[10px] font-semibold transition text-zinc-400 hover:text-white';
       });
-      const hintMap = {
-        all: 'All queued items',
-        single: 'Active item only',
-        custom: 'Checked items in queue',
-      };
-      document.getElementById('scopeHint').textContent = hintMap[scope] || '';
+      updateScopeHintText();
       renderQueueStrip();
       syncMetadataUI();
+    }
+
+    function updateScopeHintText() {
+      const hintEl = document.getElementById('scopeHint');
+      if (!hintEl) return;
+      if (editScope === 'all') {
+        hintEl.textContent = queue.length > 0
+          ? `Applies changes to all ${queue.length} queued items`
+          : 'Applies changes to all added renders';
+      } else if (editScope === 'single') {
+        hintEl.textContent = activeIndex >= 0
+          ? `Editing #${activeIndex + 1} only (${getEffectiveAssetName(queue[activeIndex])})`
+          : 'Editing active render only';
+      } else {
+        const selCount = queue.filter(x => x.selected).length;
+        hintEl.textContent = queue.length === 0
+          ? 'Add renders below first, then check specific items'
+          : `${selCount} of ${queue.length} items checked in Batch Queue`;
+      }
     }
 
     function getScopedTargets() {
@@ -1109,11 +1259,13 @@
       if (!queue[idx]) return;
       queue[idx].selected = !queue[idx].selected;
       renderQueueStrip();
+      updateScopeHintText();
     }
 
     function selectAllCustom(flag) {
       queue.forEach(it => { it.selected = flag; });
       renderQueueStrip();
+      updateScopeHintText();
     }
 
     function setSidebarTab(tab) {
@@ -1124,8 +1276,8 @@
         const on = t === tab;
         panel.classList.toggle('hidden', !on);
         btn.className = on
-          ? 'py-2.5 border-b-2 border-[#facc15] text-[#facc15] transition'
-          : 'py-2.5 border-b-2 border-transparent text-zinc-400 hover:text-white transition';
+          ? 'py-2 px-1.5 rounded-md bg-[#facc15] text-black transition truncate'
+          : 'py-2 px-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-[#1b1e25] transition truncate';
       });
     }
 
@@ -1503,6 +1655,7 @@
 
     function updateActiveThumbLabel() {
       if (activeIndex < 0 || !queue[activeIndex]) return;
+      updateScopeHintText();
       const strip = document.getElementById('batchStrip');
       const card = strip.children[activeIndex];
       if (!card) return;
@@ -2676,6 +2829,7 @@
         document.getElementById('customSelectCount').textContent = `${selCount} selected`;
       }
 
+      updateScopeHintText();
       const strip = document.getElementById('batchStrip');
       if (queue.length === 0) {
         strip.innerHTML = `<div class="text-xs text-zinc-500 font-mono px-2">No media queued yet. Drag &amp; drop images/videos onto the slate above, paste with Ctrl+V, or click "+ Add Images / Videos".</div>`;
@@ -3444,7 +3598,153 @@
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
     }
 
+    // =========================================================================
+    // HELP MODAL & INTERACTIVE ONBOARDING TOUR
+    // =========================================================================
+    const STORAGE_KEY_TOUR = 'tf_slate_tour_done_v1';
+    let tourIndex = -1;
+
+    const TOUR_STEPS = [
+      {
+        targetId: 'slateWrapper',
+        tab: null,
+        title: '1. Drop Images or Videos Here',
+        body: 'Drag & drop PNG/JPG/WebP renders ya MP4/WebM videos slate par daalein, ya Ctrl+V se direct screenshot paste karein. Slate par kisi bhi text/logo par click karke inline edit bhi kar sakte hain.',
+      },
+      {
+        targetId: 'tabPanelMeta',
+        tab: 'meta',
+        title: '2. Slate Info & Game Specs',
+        body: 'Studio, Project, Version (−/+), Review Status, Asset Name, Tris Count (1k/5k/35k ya exact numbers like 26986), aur Other Note set karein. Game Specs mein LODs, Texture, Mats aur "Card" HUD toggle hai.',
+      },
+      {
+        targetId: 'editTargetBar',
+        tab: 'meta',
+        title: '3. Edit Target: All vs This Only vs Pick',
+        body: 'All = sabhi queued items ek saath edit honge. This Only = sirf current active render edit hoga. Pick... = Batch Queue thumbnails par checkboxes aate hain taaki aap custom items select kar sakein.',
+      },
+      {
+        targetId: 'tabBtnBubbles',
+        tab: 'bubbles',
+        title: '4. Floating Callout Bubbles',
+        body: 'Review feedback point out karne ke liye + Add Bubble (shortcut: B) ya 1-click Lead Quick Callouts (Fix Seam, UV Stretch, Approved) use karein aur image par kahin bhi drag karein.',
+      },
+      {
+        targetId: 'exportButtonsGroup',
+        tab: 'canvas',
+        title: '5. Size, 8K & Export',
+        body: '3. Size & 8K tab mein Aspect Ratio (16:9, 1:1, 9:16) aur max 8K resolution choose karein. Phir Copy PNG, Download PNG, Export Video, ya Batch Export ZIP dabayein.',
+      },
+    ];
+
+    function openHelpModal(focusSection) {
+      document.getElementById('helpModal').classList.remove('hidden');
+      if (focusSection === 'scope') {
+        const el = document.getElementById('helpScopeSection');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function closeHelpModal() {
+      document.getElementById('helpModal').classList.add('hidden');
+    }
+
+    function startTour(force) {
+      if (!force && localStorage.getItem(STORAGE_KEY_TOUR) === '1') return;
+      closeHelpModal();
+      tourIndex = 0;
+      document.getElementById('tourBackdrop').classList.remove('hidden');
+      document.getElementById('tourSpotlight').classList.remove('hidden');
+      document.getElementById('tourCard').classList.remove('hidden');
+      renderTourStep();
+    }
+
+    function stepTour(delta) {
+      const next = tourIndex + delta;
+      if (next < 0) return;
+      if (next >= TOUR_STEPS.length) {
+        endTour(true);
+        return;
+      }
+      tourIndex = next;
+      renderTourStep();
+    }
+
+    function endTour(markDone) {
+      tourIndex = -1;
+      document.getElementById('tourBackdrop').classList.add('hidden');
+      document.getElementById('tourSpotlight').classList.add('hidden');
+      document.getElementById('tourCard').classList.add('hidden');
+      setSidebarTab('meta');
+      if (markDone) {
+        try { localStorage.setItem(STORAGE_KEY_TOUR, '1'); } catch (_) {}
+      }
+    }
+
+    function positionTourOverlay() {
+      if (tourIndex < 0 || tourIndex >= TOUR_STEPS.length) return;
+      const step = TOUR_STEPS[tourIndex];
+      const target = document.getElementById(step.targetId);
+      const spot = document.getElementById('tourSpotlight');
+      const card = document.getElementById('tourCard');
+      if (!target || !spot || !card) return;
+
+      const r = target.getBoundingClientRect();
+      const pad = 4;
+      spot.style.left = `${Math.max(4, r.left - pad)}px`;
+      spot.style.top = `${Math.max(4, r.top - pad)}px`;
+      spot.style.width = `${Math.max(40, r.width + pad * 2)}px`;
+      spot.style.height = `${Math.max(32, r.height + pad * 2)}px`;
+
+      const cw = 320;
+      const ch = card.offsetHeight || 190;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      let left = r.left - cw - 16;
+      if (left < 12) left = r.right + 16;
+      if (left + cw > vw - 12) left = Math.max(12, Math.min(vw - cw - 12, r.left + r.width / 2 - cw / 2));
+
+      let top = r.top + 12;
+      if (r.height > vh * 0.55) top = Math.max(70, vh / 2 - ch / 2);
+      if (top + ch > vh - 12) top = Math.max(12, vh - ch - 12);
+      if (r.bottom + ch + 16 < vh && left === Math.max(12, Math.min(vw - cw - 12, r.left + r.width / 2 - cw / 2))) {
+        top = r.bottom + 12;
+      }
+
+      card.style.left = `${Math.round(left)}px`;
+      card.style.top = `${Math.round(top)}px`;
+    }
+
+    function renderTourStep() {
+      const step = TOUR_STEPS[tourIndex];
+      if (!step) return;
+      if (step.tab) setSidebarTab(step.tab);
+
+      document.getElementById('tourStepBadge').textContent = `STEP ${tourIndex + 1} OF ${TOUR_STEPS.length}`;
+      document.getElementById('tourTitle').textContent = step.title;
+      document.getElementById('tourBody').textContent = step.body;
+      document.getElementById('tourPrevBtn').style.visibility = tourIndex === 0 ? 'hidden' : 'visible';
+      document.getElementById('tourNextBtn').textContent = tourIndex === TOUR_STEPS.length - 1 ? 'Finish ✓' : 'Next →';
+
+      document.getElementById('tourDots').innerHTML = TOUR_STEPS.map((_, i) => `
+        <span class="h-1.5 rounded-full transition-all ${i === tourIndex ? 'w-4 bg-[#facc15]' : 'w-1.5 bg-zinc-600'}"></span>
+      `).join('');
+
+      requestAnimationFrame(positionTourOverlay);
+    }
+
     window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (tourIndex >= 0) endTour(true);
+        closeHelpModal();
+        return;
+      }
+      if (e.key === '?' && !isTypingTarget(document.activeElement)) {
+        e.preventDefault();
+        openHelpModal();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         downloadCurrentPNG();
@@ -3506,7 +3806,11 @@
       if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(fitSlateFrame).observe(document.getElementById('slateWrapper'));
       }
-      window.addEventListener('resize', fitSlateFrame);
+      window.addEventListener('resize', () => {
+        fitSlateFrame();
+        positionTourOverlay();
+      });
+      setTimeout(() => startTour(false), 350);
     };
   </script>
 </body>
