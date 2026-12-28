@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/TF_Asset_Review_Tool.html", "destination": "/index.html" }
+  ]
+}
