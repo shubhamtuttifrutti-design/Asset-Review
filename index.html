@@ -213,9 +213,12 @@
 
   <!-- PROGRESS BAR (VISIBLE DURING VIDEO / BATCH EXPORT) -->
   <div id="batchProgressWrap" class="hidden shrink-0 bg-[#181a1f] border-b border-[#272a32] px-4 py-2">
-    <div class="flex items-center justify-between text-xs font-mono mb-1">
-      <span id="batchProgressLabel" class="text-[#facc15]">Processing batch...</span>
-      <span id="batchProgressPct" class="text-white">0%</span>
+    <div class="flex items-center justify-between text-xs font-mono mb-1 gap-2">
+      <span id="batchProgressLabel" class="text-[#facc15] truncate">Processing batch...</span>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span id="batchProgressPct" class="text-white">0%</span>
+        <button onclick="cancelActiveExport()" class="px-2 py-0.5 rounded bg-red-500/20 hover:bg-red-500/35 text-red-300 text-[10px] font-bold">Cancel</button>
+      </div>
     </div>
     <div class="w-full h-1.5 bg-[#2a2d35] rounded-full overflow-hidden">
       <div id="batchProgressBar" class="h-full bg-[#facc15] transition-all duration-150" style="width: 0%"></div>
@@ -881,14 +884,36 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between bg-[#111214] px-2.5 py-2 rounded-md border border-[#2e323c]">
-            <span class="text-[10px] font-mono uppercase text-zinc-400">Video FPS</span>
-            <select id="selVideoFps" onchange="state.videoFps = Number(this.value); saveState();"
-              class="px-2 py-0.5 rounded bg-[#181a1f] border border-[#2e323c] text-xs font-mono text-[#facc15]">
-              <option value="24">24 fps</option>
-              <option value="30" selected>30 fps</option>
-              <option value="60">60 fps</option>
-            </select>
+          <div class="space-y-2 bg-[#111214] px-2.5 py-2 rounded-md border border-[#2e323c]">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-[#facc15] font-bold">Video Export</span>
+              <select id="selVideoFps" onchange="state.videoFps = Number(this.value); saveState();"
+                class="px-2 py-0.5 rounded bg-[#181a1f] border border-[#2e323c] text-[11px] font-mono text-[#facc15]">
+                <option value="24">24 fps</option>
+                <option value="30" selected>30 fps</option>
+                <option value="60">60 fps</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div class="space-y-0.5">
+                <span class="text-[9px] font-mono text-zinc-400 uppercase block">Video Res</span>
+                <select id="selVideoRes" onchange="state.videoRes = this.value; saveState();"
+                  class="w-full px-1.5 py-1 rounded bg-[#181a1f] border border-[#2e323c] text-[11px] text-white">
+                  <option value="720p">Fast 720p</option>
+                  <option value="1080p" selected>1080p HD</option>
+                  <option value="match">Template (4K)</option>
+                </select>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-[9px] font-mono text-zinc-400 uppercase block">Codec / Speed</span>
+                <select id="selVideoCodec" onchange="state.videoCodec = this.value; saveState();"
+                  class="w-full px-1.5 py-1 rounded bg-[#181a1f] border border-[#2e323c] text-[11px] text-white">
+                  <option value="fast" selected>Fast WebM (VP8)</option>
+                  <option value="mp4">MP4 (H.264)</option>
+                  <option value="hq">High Quality (VP9)</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1133,6 +1158,8 @@
         aspect: '16:9',
         resTier: '1080p',
         videoFps: 30,
+        videoRes: '1080p',
+        videoCodec: 'fast',
         autoFilename: true,
         showProjectLogoSlot: true,
         globalBubbles: [],
@@ -2066,6 +2093,9 @@
       saveState();
       onDateChange(state.dateISO);
       document.getElementById('chkAutoFilename').checked = state.autoFilename;
+      document.getElementById('selVideoFps').value = String(state.videoFps);
+      document.getElementById('selVideoRes').value = state.videoRes;
+      document.getElementById('selVideoCodec').value = state.videoCodec;
       setFit(state.fit, false);
       setBgTone(state.bgTone, false);
       setTemplateAspect(state.aspect, false);
@@ -3125,59 +3155,41 @@
       ctx.textBaseline = 'alphabetic';
     }
 
-    function paintSlateFrame(ctx, W, H, item, mediaSource, mediaW, mediaH) {
-      const isPortrait = W < H;
-      const topH = Math.round(H * (isPortrait ? 0.085 : 0.0852));
-      const botH = Math.round(H * (isPortrait ? 0.13 : 0.096));
-      const bodyY = topH;
-      const bodyH = H - topH - botH;
-
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-
-      // 1. Center Studio Background
+    function drawSlateBackground(ctx, W, H, bodyY, bodyH) {
       const bg = BG_PRESETS[state.bgTone] || BG_PRESETS.studio;
       const g = ctx.createRadialGradient(W * 0.5, bodyY + bodyH * 0.5, W * 0.02, W * 0.5, bodyY + bodyH * 0.5, Math.max(W, bodyH) * 0.65);
       g.addColorStop(0, bg.stops[0]);
       g.addColorStop(0.55, bg.stops[1]);
       g.addColorStop(1, bg.stops[2]);
       ctx.fillStyle = g;
-      ctx.fillRect(0, bodyY, W, bodyH);
+      ctx.fillRect(0, 0, W, bodyH);
+    }
 
-      // 2. Media (Image or Video Frame) with exact Zoom & Pan
-      if (mediaSource && mediaW && mediaH) {
-        const imgRatio = mediaW / mediaH;
-        const boxRatio = W / bodyH;
-        let baseW, baseH;
-        if (state.fit === 'cover') {
-          if (imgRatio > boxRatio) { baseH = bodyH; baseW = bodyH * imgRatio; }
-          else { baseW = W; baseH = W / imgRatio; }
-        } else {
-          if (imgRatio > boxRatio) { baseW = W; baseH = W / imgRatio; }
-          else { baseH = bodyH; baseW = bodyH * imgRatio; }
-        }
-        const z = item ? (item.zoom ?? 1) : (state.zoom ?? 1);
-        const px = item ? (item.panX ?? 0) : (state.panX ?? 0);
-        const py = item ? (item.panY ?? 0) : (state.panY ?? 0);
-        const drawW = baseW * z;
-        const drawH = baseH * z;
-        const dx = W / 2 + px * W - drawW / 2;
-        const dy = bodyY + bodyH / 2 + py * bodyH - drawH / 2;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, bodyY, W, bodyH);
-        ctx.clip();
-        ctx.drawImage(mediaSource, dx, dy, drawW, drawH);
-        ctx.restore();
+    function computeMediaRect(W, bodyY, bodyH, item, mediaW, mediaH) {
+      const imgRatio = mediaW / mediaH;
+      const boxRatio = W / bodyH;
+      let baseW, baseH;
+      if (state.fit === 'cover') {
+        if (imgRatio > boxRatio) { baseH = bodyH; baseW = bodyH * imgRatio; }
+        else { baseW = W; baseH = W / imgRatio; }
       } else {
-        ctx.fillStyle = state.bgTone === 'light' ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.9)';
-        const emptyFs = Math.round(W * 0.0167);
-        ctx.font = `800 ${emptyFs}px Inter, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('PLACE IMAGES OR VIDEOS', W / 2, bodyY + bodyH / 2 - emptyFs * 0.3);
-        ctx.fillText('HERE FOR REVIEW !', W / 2, bodyY + bodyH / 2 + emptyFs * 1.0);
+        if (imgRatio > boxRatio) { baseW = W; baseH = W / imgRatio; }
+        else { baseH = bodyH; baseW = bodyH * imgRatio; }
       }
+      const z = item ? (item.zoom ?? 1) : (state.zoom ?? 1);
+      const px = item ? (item.panX ?? 0) : (state.panX ?? 0);
+      const py = item ? (item.panY ?? 0) : (state.panY ?? 0);
+      const drawW = baseW * z;
+      const drawH = baseH * z;
+      const dx = W / 2 + px * W - drawW / 2;
+      const dy = bodyY + bodyH / 2 + py * bodyH - drawH / 2;
+      return { dx, dy, drawW, drawH };
+    }
+
+    function drawSlateOverlay(ctx, W, H, item, bodyY, bodyH) {
+      const isPortrait = W < H;
+      const topH = bodyY;
+      const botH = H - topH - bodyH;
 
       // 3. Game Specs HUD + Floating Text Bubbles inside center viewport
       ctx.save();
@@ -3338,6 +3350,41 @@
       }
     }
 
+    function paintSlateFrame(ctx, W, H, item, mediaSource, mediaW, mediaH) {
+      const isPortrait = W < H;
+      const topH = Math.round(H * (isPortrait ? 0.085 : 0.0852));
+      const botH = Math.round(H * (isPortrait ? 0.13 : 0.096));
+      const bodyY = topH;
+      const bodyH = H - topH - botH;
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      ctx.save();
+      ctx.translate(0, bodyY);
+      drawSlateBackground(ctx, W, H, bodyY, bodyH);
+      ctx.restore();
+
+      if (mediaSource && mediaW && mediaH) {
+        const { dx, dy, drawW, drawH } = computeMediaRect(W, bodyY, bodyH, item, mediaW, mediaH);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, bodyY, W, bodyH);
+        ctx.clip();
+        ctx.drawImage(mediaSource, dx, dy, drawW, drawH);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = state.bgTone === 'light' ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.9)';
+        const emptyFs = Math.round(W * 0.0167);
+        ctx.font = `800 ${emptyFs}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('PLACE IMAGES OR VIDEOS', W / 2, bodyY + bodyH / 2 - emptyFs * 0.3);
+        ctx.fillText('HERE FOR REVIEW !', W / 2, bodyY + bodyH / 2 + emptyFs * 1.0);
+      }
+
+      drawSlateOverlay(ctx, W, H, item, bodyY, bodyH);
+    }
+
     function renderSlateCanvas(item, overrideW, overrideH) {
       const dims = getExportDimensions();
       const W = overrideW || dims.W;
@@ -3369,27 +3416,47 @@
       return (s || 'Render').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Render';
     }
 
+    let exportAbortRequested = false;
+
+    function cancelActiveExport() {
+      exportAbortRequested = true;
+      showToast('Cancelling export...');
+    }
+
     function pickVideoMime() {
-      const candidates = [
-        { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
-        { mime: 'video/mp4', ext: 'mp4' },
-        { mime: 'video/webm;codecs=vp9', ext: 'webm' },
-        { mime: 'video/webm;codecs=vp8', ext: 'webm' },
-        { mime: 'video/webm', ext: 'webm' },
-      ];
       if (typeof MediaRecorder === 'undefined') return null;
-      return candidates.find(c => MediaRecorder.isTypeSupported(c.mime)) || { mime: '', ext: 'webm' };
+      const mode = state.videoCodec || 'fast';
+      const sets = {
+        fast: [
+          { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+          { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+          { mime: 'video/webm', ext: 'webm' },
+        ],
+        mp4: [
+          { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+          { mime: 'video/mp4', ext: 'mp4' },
+          { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+        ],
+        hq: [
+          { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+          { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+          { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+        ],
+      };
+      const list = sets[mode] || sets.fast;
+      return list.find(c => MediaRecorder.isTypeSupported(c.mime)) || { mime: '', ext: 'webm' };
     }
 
     function getVideoExportDimensions() {
       const { W, H } = getExportDimensions();
-      const maxLong = 3840; // Real-time browser MediaRecorder safe cap (4K)
+      const mode = state.videoRes || '1080p';
+      const maxLong = mode === '720p' ? 1280 : (mode === '1080p' ? 1920 : 3840);
       const long = Math.max(W, H);
       if (long <= maxLong) return { W, H, capped: false };
       const ratio = maxLong / long;
       const cw = Math.round((W * ratio) / 2) * 2;
       const ch = Math.round((H * ratio) / 2) * 2;
-      return { W: cw, H: ch, capped: true };
+      return { W: cw, H: ch, capped: mode === 'match' };
     }
 
     async function renderVideoItemToBlob(item, onProgress) {
@@ -3397,12 +3464,31 @@
       if (!mimeInfo) throw new Error('MediaRecorder is not supported in this browser');
 
       const { W, H, capped } = getVideoExportDimensions();
-      if (capped) showToast(`Video encoded at ${W}×${H} (4K max for browser encoder)`);
+      if (capped) showToast(`Video capped at ${W}×${H} (4K max for browser encoder)`);
+
+      const isPortrait = W < H;
+      const topH = Math.round(H * (isPortrait ? 0.085 : 0.0852));
+      const botH = Math.round(H * (isPortrait ? 0.13 : 0.096));
+      const bodyY = topH;
+      const bodyH = H - topH - botH;
+
+      // Pre-render static background + overlay ONCE (avoids 30-60x/s text layout & shadowBlur!)
+      const bgCanvas = document.createElement('canvas');
+      bgCanvas.width = W;
+      bgCanvas.height = bodyH;
+      drawSlateBackground(bgCanvas.getContext('2d'), W, H, bodyY, bodyH);
+
+      const overlayCanvas = document.createElement('canvas');
+      overlayCanvas.width = W;
+      overlayCanvas.height = H;
+      drawSlateOverlay(overlayCanvas.getContext('2d'), W, H, item, bodyY, bodyH);
 
       const canvas = document.createElement('canvas');
       canvas.width = W;
       canvas.height = H;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'medium';
 
       const vid = document.createElement('video');
       vid.src = item.videoUrl;
@@ -3413,44 +3499,87 @@
         vid.onerror = () => rej(new Error('Failed to load video'));
       });
 
-      const fps = state.videoFps || 30;
-      const stream = canvas.captureStream(fps);
-      const chunks = [];
-      const recOpts = { videoBitsPerSecond: W >= 3840 ? 14_000_000 : 8_000_000 };
-      if (mimeInfo.mime) recOpts.mimeType = mimeInfo.mime;
-      const recorder = new MediaRecorder(stream, recOpts);
-      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-
-      const stoppedPromise = new Promise(res => { recorder.onstop = res; });
-
       if (vid.currentTime > 0.01) {
         vid.currentTime = 0;
         await new Promise(res => { vid.onseeked = res; });
       }
 
-      paintSlateFrame(ctx, W, H, item, vid, item.width, item.height);
-      recorder.start(200);
+      const { dx, dy, drawW, drawH } = computeMediaRect(W, bodyY, bodyH, item, item.width, item.height);
+      const fillsCenter = dx <= 0 && dy <= bodyY && (dx + drawW) >= W && (dy + drawH) >= (bodyY + bodyH);
+
+      const drawCompositeFrame = () => {
+        if (!fillsCenter) ctx.drawImage(bgCanvas, 0, bodyY);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, bodyY, W, bodyH);
+        ctx.clip();
+        ctx.drawImage(vid, dx, dy, drawW, drawH);
+        ctx.restore();
+        ctx.drawImage(overlayCanvas, 0, 0);
+      };
+
+      const fps = state.videoFps || 30;
+      const stream = canvas.captureStream(fps);
+      const chunks = [];
+      const bps = W >= 3840 ? 12_000_000 : (W >= 1920 ? 6_000_000 : 3_500_000);
+      const recOpts = { videoBitsPerSecond: bps };
+      if (mimeInfo.mime) recOpts.mimeType = mimeInfo.mime;
+      const recorder = new MediaRecorder(stream, recOpts);
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      const stoppedPromise = new Promise(res => { recorder.onstop = res; });
+
+      drawCompositeFrame();
+      recorder.start(500);
       await vid.play();
 
-      let rafId = 0;
-      const drawLoop = () => {
-        paintSlateFrame(ctx, W, H, item, vid, item.width, item.height);
+      let active = true;
+      let timerId = 0;
+      const minInterval = 1000 / fps;
+      let lastDraw = 0;
+
+      const tickProgress = () => {
         if (onProgress && vid.duration) {
-          onProgress(Math.min(1, vid.currentTime / vid.duration));
-        }
-        if (!vid.paused && !vid.ended) {
-          rafId = requestAnimationFrame(drawLoop);
+          onProgress(Math.min(1, vid.currentTime / vid.duration), vid.currentTime, vid.duration);
         }
       };
-      rafId = requestAnimationFrame(drawLoop);
 
-      await new Promise(res => { vid.onended = res; });
-      cancelAnimationFrame(rafId);
-      paintSlateFrame(ctx, W, H, item, vid, item.width, item.height);
+      if (typeof vid.requestVideoFrameCallback === 'function') {
+        const onFrame = () => {
+          if (!active) return;
+          if (exportAbortRequested) { vid.pause(); return; }
+          drawCompositeFrame();
+          tickProgress();
+          if (!vid.paused && !vid.ended) vid.requestVideoFrameCallback(onFrame);
+        };
+        vid.requestVideoFrameCallback(onFrame);
+      } else {
+        const onRaf = (now) => {
+          if (!active) return;
+          if (exportAbortRequested) { vid.pause(); return; }
+          if (now - lastDraw >= minInterval) {
+            lastDraw = now;
+            drawCompositeFrame();
+            tickProgress();
+          }
+          if (!vid.paused && !vid.ended) timerId = requestAnimationFrame(onRaf);
+        };
+        timerId = requestAnimationFrame(onRaf);
+      }
+
+      await new Promise(res => {
+        vid.onended = res;
+        vid.onpause = () => { if (exportAbortRequested) res(); };
+      });
+      active = false;
+      if (timerId) cancelAnimationFrame(timerId);
+      if (!exportAbortRequested) drawCompositeFrame();
       recorder.stop();
       await stoppedPromise;
       stream.getTracks().forEach(t => t.stop());
+      vid.removeAttribute('src');
+      vid.load();
 
+      if (exportAbortRequested) throw new Error('Export cancelled');
       return { blob: new Blob(chunks, { type: mimeInfo.mime || 'video/webm' }), ext: mimeInfo.ext };
     }
 
@@ -3478,6 +3607,7 @@
       const item = activeIndex >= 0 ? queue[activeIndex] : null;
       if (!item || item.kind !== 'video') return;
 
+      exportAbortRequested = false;
       isExporting = true;
       const wrap = document.getElementById('batchProgressWrap');
       const bar = document.getElementById('batchProgressBar');
@@ -3489,9 +3619,9 @@
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         const assetName = getEffectiveAssetName(item);
         const versionStr = getEffectiveVersion(item);
-        const { blob, ext } = await renderVideoItemToBlob(item, p => {
+        const { blob, ext } = await renderVideoItemToBlob(item, (p, curSec, durSec) => {
           const v = Math.round(p * 100);
-          lbl.textContent = `Rendering Video: ${assetName}`;
+          lbl.textContent = `Rendering Video (${formatDuration(curSec)} / ${formatDuration(durSec)}): ${assetName}`;
           bar.style.width = `${v}%`;
           pct.textContent = `${v}%`;
         });
@@ -3530,6 +3660,7 @@
       if (queue.length === 0) return showToast('Add at least 1 image or video to Batch Queue');
       if (typeof JSZip === 'undefined') return showToast('JSZip library failed to load');
 
+      exportAbortRequested = false;
       isExporting = true;
       const btn = document.getElementById('btnBatchExport');
       btn.disabled = true;
@@ -3545,6 +3676,7 @@
         const zip = new JSZip();
         const padDigits = Math.max(2, String(queue.length).length);
         for (let i = 0; i < queue.length; i++) {
+          if (exportAbortRequested) throw new Error('Export cancelled');
           const item = queue[i];
           const assetName = getEffectiveAssetName(item);
           const versionStr = getEffectiveVersion(item);
@@ -3788,6 +3920,8 @@
     window.onload = function() {
       document.getElementById('chkAutoFilename').checked = state.autoFilename;
       document.getElementById('selVideoFps').value = String(state.videoFps || 30);
+      document.getElementById('selVideoRes').value = state.videoRes || '1080p';
+      document.getElementById('selVideoCodec').value = state.videoCodec || 'fast';
       onDateChange(state.dateISO);
       setFit(state.fit, false);
       setBgTone(state.bgTone, false);
