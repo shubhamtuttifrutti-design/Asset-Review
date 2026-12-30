@@ -762,7 +762,7 @@
             <button onclick="addBubblePreset('Reduce Tris', 'yellow')" class="px-2 py-0.5 rounded bg-[#facc15]/20 hover:bg-[#facc15]/35 text-[10px] font-semibold text-[#facc15]">+ Reduce Tris</button>
             <button onclick="addBubblePreset('Roughness Pass', 'blue')" class="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/35 text-[10px] font-semibold text-blue-300">+ Roughness</button>
             <button onclick="addBubblePreset('Approved ✓', 'green')" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-[10px] font-semibold text-emerald-300">+ Approved ✓</button>
-            <button onclick="addBubblePreset('• Fix UV seam\n• Check smoothing', 'dark', { bullets: true, shape: 'box' })" class="px-2 py-0.5 rounded bg-zinc-700/60 hover:bg-zinc-600/80 text-[10px] font-semibold text-zinc-100">+ • Bullet Note</button>
+            <button onclick="addBubblePreset('• Fix UV seam\n• Check smoothing', 'dark', { bullets: true, shape: 'box', pin: false })" class="px-2 py-0.5 rounded bg-zinc-700/60 hover:bg-zinc-600/80 text-[10px] font-semibold text-zinc-100">+ • Bullet Note</button>
           </div>
         </div>
 
@@ -910,7 +910,7 @@
 
           <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
             <input id="chkBubblePin" type="checkbox" onchange="updateSelectedBubble('pin', this.checked)" class="accent-[#facc15] w-3.5 h-3.5" />
-            Pointer pin · Drag side/corner handles on canvas to scale X/Y
+            Locator dot (●) · Drag side/corner handles on canvas to scale X/Y
           </label>
         </div>
 
@@ -2281,7 +2281,8 @@
       const lines = String(b.text || '').split('\n');
       const hasBullets = !!b.bullets || lines.some(l => /^\s*[•\-\*]\s+/.test(l));
       const align = (b.align && b.align !== 'auto') ? b.align : ((lines.length > 1 || hasBullets) ? 'left' : 'center');
-      return { fontSize, scale, scaleX, scaleY, opacity, outline, outlineColor, align, lines, hasBullets };
+      const showPin = !!b.pin && !hasBullets;
+      return { fontSize, scale, scaleX, scaleY, opacity, outline, outlineColor, align, lines, hasBullets, showPin };
     }
 
     function addBubblePreset(text, color, opts) {
@@ -2316,7 +2317,7 @@
         outlineColor: o.outlineColor || pal.border || '#000000',
         align: o.align || 'auto',
         bullets: !!o.bullets,
-        pin: o.pin === undefined ? true : !!o.pin,
+        pin: o.pin === undefined ? false : !!o.pin,
       };
       const lists = getTargetBubbleLists();
       if (lists.length === 0) return showToast('Select at least 1 item in Custom mode');
@@ -2389,7 +2390,7 @@
       const nextOn = !sel.bullets;
       const lines = String(sel.text || '').split('\n');
       const nextLines = nextOn
-        ? (sel.text.trim() === '' ? ['• '] : lines.map(ln => (!ln.trim() ? '• ' : (/^\s*[•\-\*]\s+/.test(ln) ? ln : `• ${ln}`))))
+        ? (sel.text.trim() === '' ? ['• '] : lines.map(ln => (!ln.trim() ? '• ' : (/^\s*([•\-\*]|\d+[.)])\s+/.test(ln) ? ln : `• ${ln}`))))
         : lines.map(ln => ln.replace(/^\s*•\s*/, ''));
       const nextText = nextLines.join('\n');
       getTargetBubbleLists().forEach(arr => {
@@ -2397,6 +2398,7 @@
         if (b) {
           b.bullets = nextOn;
           b.text = nextText;
+          if (nextOn) b.pin = false;
         }
       });
       if (queue.length === 0 || editScope === 'all') saveState();
@@ -2570,7 +2572,7 @@
         const bgCss = hexToRgba(pal.bg, p.opacity);
         const textAlignCls = p.align === 'left' ? 'text-left' : 'text-center';
         const selOutlineCss = isSel ? 'outline:1.5px dashed #facc15;outline-offset:2px;' : '';
-        const pinHtml = b.pin
+        const pinHtml = p.showPin
           ? `<span class="rounded-full shrink-0" style="width:${dotSizeCss};height:${dotSizeCss};margin-top:${dotTopCss};background:${pal.text};"></span>`
           : '';
         const controlsHtml = isSel
@@ -2613,7 +2615,9 @@
         document.getElementById('bubbleScaleYVal').textContent = `${sp.scaleY.toFixed(1)}×`;
         document.getElementById('rngBubbleOpacity').value = sp.opacity;
         document.getElementById('bubbleOpacityVal').textContent = `${sp.opacity}%`;
-        document.getElementById('chkBubblePin').checked = !!sel.pin;
+        const chkPin = document.getElementById('chkBubblePin');
+        chkPin.checked = sp.showPin;
+        chkPin.disabled = sp.hasBullets;
         document.getElementById('chkBubbleOutline').checked = sp.outline;
         document.getElementById('inBubbleOutlineCustom').value = sp.outlineColor;
 
@@ -3498,8 +3502,8 @@
         const fontSize = Math.round(effPx * baseScale);
         const padX = Math.round(effPx * 0.44 * p.scaleX * baseScale);
         const padY = Math.round(effPx * 0.18 * p.scaleY * baseScale);
-        const dotR = b.pin ? Math.round(effPx * 0.17 * baseScale) : 0;
-        const dotGap = b.pin ? Math.round(effPx * 0.32 * baseScale) : 0;
+        const dotR = p.showPin ? Math.round(effPx * 0.17 * baseScale) : 0;
+        const dotGap = p.showPin ? Math.round(effPx * 0.32 * baseScale) : 0;
 
         ctx.save();
         ctx.font = `700 ${fontSize}px Inter, sans-serif`;
@@ -3508,7 +3512,7 @@
         let maxTextW = 0;
         lines.forEach(ln => { maxTextW = Math.max(maxTextW, ctx.measureText(ln).width); });
 
-        const boxW = maxTextW + padX * 2 + (b.pin ? dotR * 2 + dotGap : 0);
+        const boxW = maxTextW + padX * 2 + (p.showPin ? dotR * 2 + dotGap : 0);
         const boxH = lines.length * lineH + padY * 2;
         const cx = b.x * W;
         const cy = bodyY + b.y * bodyH;
@@ -3532,7 +3536,7 @@
         }
 
         let textStartX = bx + padX;
-        if (b.pin) {
+        if (p.showPin) {
           const dotY = by + padY + lineH * 0.5;
           ctx.fillStyle = pal.text;
           ctx.beginPath();
