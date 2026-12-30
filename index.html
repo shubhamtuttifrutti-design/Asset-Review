@@ -161,7 +161,7 @@
       </div>
       <div class="truncate">
         <span class="text-sm font-bold text-white tracking-tight">3D Asset Review Slate</span>
-        <span id="hdrResBadge" class="hidden sm:inline text-xs font-mono text-[#facc15] ml-2">16:9 · 1920×1080</span>
+        <span id="hdrResBadge" class="hidden xl:inline text-xs font-mono text-[#facc15] ml-2">16:9 · 1920×1080</span>
       </div>
     </div>
 
@@ -192,19 +192,38 @@
           </svg>
           <span>Export Video</span>
         </button>
-        <button onclick="downloadCurrentPNG()" title="Download current slate PNG (Ctrl+S)"
-          class="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-[#262a33] hover:bg-[#323744] border border-[#facc15]/60 transition flex items-center gap-1.5">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+        <div class="flex items-stretch rounded-lg overflow-hidden border border-[#facc15]/60 bg-[#262a33]">
+          <button id="btnDownloadSingle" onclick="downloadCurrentImage()" title="Download current slate (Ctrl+S)"
+            class="px-3 py-2 text-xs font-bold text-white hover:bg-[#323744] transition flex items-center gap-1.5">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            </svg>
+            <span id="lblDownloadSingle">Download PNG</span>
+          </button>
+          <select id="selExportFormat" onchange="setExportFormat(this.value)" title="Set default image export format"
+            class="bg-[#1b1e25] hover:bg-[#232730] text-[#facc15] text-[11px] font-mono font-bold px-1.5 border-l border-[#facc15]/35 focus:outline-none cursor-pointer">
+            <option value="png">PNG</option>
+            <option value="jpeg">JPG</option>
+            <option value="webp">WEBP</option>
+            <option value="bmp">BMP</option>
+            <option value="tga">TGA</option>
+          </select>
+        </div>
+        <button id="btnBatchDirectSave" onclick="batchSaveDirect()" title="Save all queued files directly without ZIP"
+          class="px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#22262f] hover:bg-[#2d323e] border border-[#3a404f] transition flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-[#facc15]" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
           </svg>
-          <span>Download PNG</span>
+          <span id="lblBatchDirect">Save All PNG</span>
+          <span id="batchDirectCountBadge" class="px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono">0</span>
         </button>
         <button id="btnBatchExport" onclick="batchExportZip()"
-          class="px-4 py-2 rounded-lg text-xs font-extrabold text-black bg-[#facc15] hover:bg-yellow-300 active:scale-[0.98] transition flex items-center gap-1.5 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+          class="px-3.5 py-2 rounded-lg text-xs font-extrabold text-black bg-[#facc15] hover:bg-yellow-300 active:scale-[0.98] transition flex items-center gap-1.5 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
           </svg>
-          <span>Batch Export ZIP</span>
+          <span>Batch ZIP</span>
           <span id="batchCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded bg-black/15 text-[10px] font-mono">0</span>
         </button>
       </div>
@@ -762,7 +781,6 @@
             <button onclick="addBubblePreset('Reduce Tris', 'yellow')" class="px-2 py-0.5 rounded bg-[#facc15]/20 hover:bg-[#facc15]/35 text-[10px] font-semibold text-[#facc15]">+ Reduce Tris</button>
             <button onclick="addBubblePreset('Roughness Pass', 'blue')" class="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/35 text-[10px] font-semibold text-blue-300">+ Roughness</button>
             <button onclick="addBubblePreset('Approved ✓', 'green')" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-[10px] font-semibold text-emerald-300">+ Approved ✓</button>
-            <button onclick="addBubblePreset('• Fix UV seam\n• Check smoothing', 'dark', { bullets: true, shape: 'box', pin: false })" class="px-2 py-0.5 rounded bg-zinc-700/60 hover:bg-zinc-600/80 text-[10px] font-semibold text-zinc-100">+ • Bullet Note</button>
           </div>
         </div>
 
@@ -907,11 +925,6 @@
                 class="w-full accent-[#facc15] h-6" />
             </div>
           </div>
-
-          <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
-            <input id="chkBubblePin" type="checkbox" onchange="updateSelectedBubble('pin', this.checked)" class="accent-[#facc15] w-3.5 h-3.5" />
-            Locator dot (●) · Drag side/corner handles on canvas to scale X/Y
-          </label>
         </div>
 
         <!-- Bubble List -->
@@ -987,6 +1000,34 @@
 
           <div class="space-y-2 bg-[#111214] px-2.5 py-2 rounded-md border border-[#2e323c]">
             <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-[#facc15] font-bold">Image Export Format</span>
+              <select id="selExportFormatTab" onchange="setExportFormat(this.value)"
+                class="px-2 py-0.5 rounded bg-[#181a1f] border border-[#2e323c] text-[11px] font-mono font-bold text-[#facc15]">
+                <option value="png">PNG (Lossless)</option>
+                <option value="jpeg">JPEG (.jpg)</option>
+                <option value="webp">WebP (.webp)</option>
+                <option value="bmp">BMP (.bmp)</option>
+                <option value="tga">TGA (.tga)</option>
+              </select>
+            </div>
+            <div id="exportQualityRow" class="space-y-0.5">
+              <div class="flex items-center justify-between text-[9px] font-mono text-zinc-400">
+                <span class="uppercase">Quality (JPG / WebP)</span>
+                <span id="lblExportQuality" class="text-[#facc15]">Lossless</span>
+              </div>
+              <input id="rngExportQuality" type="range" min="60" max="100" step="2" value="94"
+                oninput="onExportQualityChange(this.value)" class="w-full accent-[#facc15] h-5" />
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+              <button type="button" onclick="batchSaveDirect()"
+                class="py-1.5 px-2 rounded bg-[#181a1f] hover:bg-[#232730] border border-[#2e323c] text-[10px] font-bold text-white transition">Save All (No ZIP)</button>
+              <button type="button" onclick="batchExportZip()"
+                class="py-1.5 px-2 rounded bg-[#facc15]/15 hover:bg-[#facc15]/25 border border-[#facc15]/40 text-[10px] font-bold text-[#facc15] transition">Batch ZIP</button>
+            </div>
+          </div>
+
+          <div class="space-y-2 bg-[#111214] px-2.5 py-2 rounded-md border border-[#2e323c]">
+            <div class="flex items-center justify-between">
               <span class="text-[10px] font-mono uppercase text-[#facc15] font-bold">Video Export</span>
               <select id="selVideoFps" onchange="state.videoFps = Number(this.value); saveState();"
                 class="px-2 py-0.5 rounded bg-[#181a1f] border border-[#2e323c] text-[11px] font-mono text-[#facc15]">
@@ -1021,8 +1062,8 @@
 
       <!-- COMPACT FOOTER TIPS -->
       <div class="shrink-0 p-3 border-t border-[#23262e] bg-[#13151a] text-[10px] font-mono text-zinc-500 space-y-0.5 leading-relaxed">
-        <div>· Click text/logo on slate to edit · Drag/scroll canvas to pan/zoom</div>
-        <div>· <span class="text-zinc-300">Ctrl+V</span> paste · <span class="text-zinc-300">←/→</span> switch · <span class="text-zinc-300">Ctrl+S</span> save PNG</div>
+        <div>· <span class="text-zinc-300">Ctrl/Alt+Scroll</span> zoom slate · <span class="text-zinc-300">Space+Drag</span> pan</div>
+        <div>· <span class="text-zinc-300">Ctrl+V</span> paste · <span class="text-zinc-300">←/→</span> switch · <span class="text-zinc-300">Ctrl+S</span> save</div>
       </div>
     </aside>
   </div>
@@ -1119,6 +1160,9 @@
             </div>
             <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
               <span class="text-zinc-300">Zoom Slate</span><kbd class="font-mono text-[#facc15]">Ctrl/Alt+Scroll</kbd>
+            </div>
+            <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
+              <span class="text-zinc-300">Pan Zoomed</span><kbd class="font-mono text-[#facc15]">Space+Drag</kbd>
             </div>
             <div class="flex items-center justify-between bg-[#181a1f] px-2.5 py-1.5 rounded">
               <span class="text-zinc-300">Reset Zoom</span><kbd class="font-mono text-[#facc15]">R / Ctrl+0</kbd>
@@ -1240,6 +1284,8 @@
 
     let dragPanState = { active: false, moved: false, startX: 0, startY: 0, origPanX: 0, origPanY: 0 };
     let slatePanState = { active: false, startX: 0, startY: 0, origScrollL: 0, origScrollT: 0 };
+    let isSpaceDown = false;
+    let spaceDidDrag = false;
     let templateZoom = 1;
     let bubbleDragState = { active: false, bubbleId: null, startX: 0, startY: 0, origX: 0.5, origY: 0.5 };
     let bubbleScaleState = { active: false, mode: 'uniform', axis: 'x', dir: 1, bubbleId: null, centerX: 0, centerY: 0, origDist: 40, origScale: 1, startPos: 0, basePadPx: 10, origPadPx: 10 };
@@ -1264,6 +1310,8 @@
         bgTone: 'studio',
         aspect: '16:9',
         resTier: '1080p',
+        exportFormat: 'png',
+        exportQuality: 94,
         videoFps: 30,
         videoRes: '1080p',
         videoCodec: 'fast',
@@ -2281,8 +2329,7 @@
       const lines = String(b.text || '').split('\n');
       const hasBullets = !!b.bullets || lines.some(l => /^\s*[•\-\*]\s+/.test(l));
       const align = (b.align && b.align !== 'auto') ? b.align : ((lines.length > 1 || hasBullets) ? 'left' : 'center');
-      const showPin = !!b.pin && !hasBullets;
-      return { fontSize, scale, scaleX, scaleY, opacity, outline, outlineColor, align, lines, hasBullets, showPin };
+      return { fontSize, scale, scaleX, scaleY, opacity, outline, outlineColor, align, lines, hasBullets };
     }
 
     function addBubblePreset(text, color, opts) {
@@ -2317,7 +2364,6 @@
         outlineColor: o.outlineColor || pal.border || '#000000',
         align: o.align || 'auto',
         bullets: !!o.bullets,
-        pin: o.pin === undefined ? false : !!o.pin,
       };
       const lists = getTargetBubbleLists();
       if (lists.length === 0) return showToast('Select at least 1 item in Custom mode');
@@ -2565,20 +2611,14 @@
         const padXCss = toCqmin(effPx * 0.44 * p.scaleX);
         const radCss = b.shape === 'pill' ? '9999px' : (b.shape === 'box' ? toCqmin(effPx * 0.40) : toCqmin(effPx * 0.14));
         const borderCss = p.outline ? `${toCqmin(effPx * 0.095)} solid ${p.outlineColor}` : 'none';
-        const dotSizeCss = toCqmin(effPx * 0.34);
-        const dotGapCss = toCqmin(effPx * 0.32);
-        const dotTopCss = p.lines.length > 1 ? toCqmin(effPx * 0.34) : '0';
         const isSel = b.id === activeBubbleId;
         const bgCss = hexToRgba(pal.bg, p.opacity);
         const textAlignCls = p.align === 'left' ? 'text-left' : 'text-center';
         const selOutlineCss = isSel ? 'outline:1.5px dashed #facc15;outline-offset:2px;' : '';
-        const pinHtml = p.showPin
-          ? `<span class="rounded-full shrink-0" style="width:${dotSizeCss};height:${dotSizeCss};margin-top:${dotTopCss};background:${pal.text};"></span>`
-          : '';
         const controlsHtml = isSel
           ? `<button onmousedown="event.stopPropagation()" onclick="deleteSelectedBubble('${b.id}')" title="Delete bubble" class="z-20 absolute -top-2.5 -right-2.5 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] leading-none flex items-center justify-center shadow cursor-pointer">✕</button><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'x', 1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleX', 1)" title="Drag to scale horizontally (dbl-click reset)" class="z-10 absolute top-1/2 -right-1 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-ew-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'x', -1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleX', 1)" title="Drag to scale horizontally (dbl-click reset)" class="z-10 absolute top-1/2 -left-1 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-ew-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'y', 1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleY', 1)" title="Drag to scale vertically (dbl-click reset)" class="z-10 absolute left-1/2 -bottom-1 -translate-x-1/2 w-3 h-1.5 rounded-sm bg-[#facc15] border border-black shadow cursor-ns-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'y', -1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleY', 1)" title="Drag to scale vertically (dbl-click reset)" class="z-10 absolute left-1/2 -top-1 -translate-x-1/2 w-3 h-1.5 rounded-sm bg-[#facc15] border border-black shadow cursor-ns-resize"></div><div onmousedown="onBubbleScaleMouseDown(event, '${b.id}')" ondblclick="event.stopPropagation(); resetSelectedBubbleScale()" title="Drag corner to scale size (dbl-click reset all)" class="z-20 absolute -bottom-1.5 -right-1.5 w-2.5 h-2.5 rounded-sm bg-[#facc15] border border-black shadow cursor-nwse-resize"></div><span class="pointer-events-none absolute -top-5 left-0 px-1 rounded bg-black/85 text-[#facc15] text-[9px] font-mono leading-tight whitespace-nowrap">${p.scale.toFixed(2)}× · W:${p.scaleX.toFixed(1)} H:${p.scaleY.toFixed(1)}</span>`
           : '';
-        return `<div onmousedown="onBubbleMouseDown(event, '${b.id}')" ondblclick="onBubbleDblClick(event, '${b.id}')" onclick="event.stopPropagation()" style="left:${b.x * 100}%;top:${b.y * 100}%;transform:translate(-50%,-50%);width:max-content;max-width:78%;background:${bgCss};color:${pal.text};border:${borderCss};border-radius:${radCss};padding:${padYCss} ${padXCss};font-size:${fsCss};line-height:1.08;${selOutlineCss}" class="pointer-events-auto absolute cursor-move select-none font-bold shadow-md inline-flex items-center justify-center"><span class="inline-flex ${p.lines.length > 1 ? 'items-start' : 'items-center'}" style="gap:${dotGapCss};">${pinHtml}<span class="whitespace-pre-wrap ${textAlignCls}">${escapeHtml(b.text)}</span></span>${controlsHtml}</div>`;
+        return `<div onmousedown="onBubbleMouseDown(event, '${b.id}')" ondblclick="onBubbleDblClick(event, '${b.id}')" onclick="event.stopPropagation()" style="left:${b.x * 100}%;top:${b.y * 100}%;transform:translate(-50%,-50%);width:max-content;max-width:78%;background:${bgCss};color:${pal.text};border:${borderCss};border-radius:${radCss};padding:${padYCss} ${padXCss};font-size:${fsCss};line-height:1.08;${selOutlineCss}" class="pointer-events-auto absolute cursor-move select-none font-bold shadow-md inline-flex items-center justify-center"><span class="whitespace-pre-wrap ${textAlignCls}">${escapeHtml(b.text)}</span>${controlsHtml}</div>`;
       }).join('');
 
       // Render Sidebar Bubble List + Editor
@@ -2615,9 +2655,6 @@
         document.getElementById('bubbleScaleYVal').textContent = `${sp.scaleY.toFixed(1)}×`;
         document.getElementById('rngBubbleOpacity').value = sp.opacity;
         document.getElementById('bubbleOpacityVal').textContent = `${sp.opacity}%`;
-        const chkPin = document.getElementById('chkBubblePin');
-        chkPin.checked = sp.showPin;
-        chkPin.disabled = sp.hasBullets;
         document.getElementById('chkBubbleOutline').checked = sp.outline;
         document.getElementById('inBubbleOutlineCustom').value = sp.outlineColor;
 
@@ -2954,7 +2991,7 @@
     }
 
     function onCanvasMouseDown(e) {
-      if (activeIndex < 0 || e.button !== 0) return;
+      if (isSpaceDown || activeIndex < 0 || e.button !== 0) return;
       const f = getActiveFraming();
       dragPanState = {
         active: true, moved: false,
@@ -3302,6 +3339,8 @@
 
     function renderQueueStrip() {
       document.getElementById('batchCountBadge').textContent = queue.length;
+      const dirBadge = document.getElementById('batchDirectCountBadge');
+      if (dirBadge) dirBadge.textContent = queue.length;
       const vidCount = queue.filter(x => x.kind === 'video').length;
       const imgCount = queue.length - vidCount;
       document.getElementById('queueStats').textContent = vidCount > 0
@@ -3502,8 +3541,6 @@
         const fontSize = Math.round(effPx * baseScale);
         const padX = Math.round(effPx * 0.44 * p.scaleX * baseScale);
         const padY = Math.round(effPx * 0.18 * p.scaleY * baseScale);
-        const dotR = p.showPin ? Math.round(effPx * 0.17 * baseScale) : 0;
-        const dotGap = p.showPin ? Math.round(effPx * 0.32 * baseScale) : 0;
 
         ctx.save();
         ctx.font = `700 ${fontSize}px Inter, sans-serif`;
@@ -3512,7 +3549,7 @@
         let maxTextW = 0;
         lines.forEach(ln => { maxTextW = Math.max(maxTextW, ctx.measureText(ln).width); });
 
-        const boxW = maxTextW + padX * 2 + (p.showPin ? dotR * 2 + dotGap : 0);
+        const boxW = maxTextW + padX * 2;
         const boxH = lines.length * lineH + padY * 2;
         const cx = b.x * W;
         const cy = bodyY + b.y * bodyH;
@@ -3535,16 +3572,7 @@
           ctx.stroke();
         }
 
-        let textStartX = bx + padX;
-        if (p.showPin) {
-          const dotY = by + padY + lineH * 0.5;
-          ctx.fillStyle = pal.text;
-          ctx.beginPath();
-          ctx.arc(bx + padX + dotR, dotY, dotR, 0, Math.PI * 2);
-          ctx.fill();
-          textStartX += dotR * 2 + dotGap;
-        }
-
+        const textStartX = bx + padX;
         ctx.fillStyle = pal.text;
         ctx.textAlign = p.align === 'left' ? 'left' : 'center';
         ctx.textBaseline = 'middle';
@@ -4055,23 +4083,131 @@
       return { blob: new Blob(chunks, { type: mimeInfo.mime || 'video/webm' }), ext: mimeInfo.ext };
     }
 
-    async function downloadCurrentPNG() {
+    const EXPORT_FORMATS = {
+      png:  { label: 'PNG',  ext: 'png',  mime: 'image/png',  lossy: false },
+      jpeg: { label: 'JPG',  ext: 'jpg',  mime: 'image/jpeg', lossy: true },
+      webp: { label: 'WEBP', ext: 'webp', mime: 'image/webp', lossy: true },
+      bmp:  { label: 'BMP',  ext: 'bmp',  mime: 'image/bmp',  lossy: false },
+      tga:  { label: 'TGA',  ext: 'tga',  mime: 'image/x-tga', lossy: false },
+    };
+
+    function setExportFormat(fmtKey, persist = true) {
+      if (!EXPORT_FORMATS[fmtKey]) fmtKey = 'png';
+      state.exportFormat = fmtKey;
+      if (persist) saveState();
+      const fmt = EXPORT_FORMATS[fmtKey];
+      const hdrSel = document.getElementById('selExportFormat');
+      const tabSel = document.getElementById('selExportFormatTab');
+      if (hdrSel) hdrSel.value = fmtKey;
+      if (tabSel) tabSel.value = fmtKey;
+      const lblSingle = document.getElementById('lblDownloadSingle');
+      const lblDirect = document.getElementById('lblBatchDirect');
+      if (lblSingle) lblSingle.textContent = `Download ${fmt.label}`;
+      if (lblDirect) lblDirect.textContent = `Save All ${fmt.label}`;
+      syncExportQualityUI();
+    }
+
+    function onExportQualityChange(val) {
+      state.exportQuality = Math.max(60, Math.min(100, Number(val) || 94));
+      saveState();
+      syncExportQualityUI();
+    }
+
+    function syncExportQualityUI() {
+      const fmt = EXPORT_FORMATS[state.exportFormat] || EXPORT_FORMATS.png;
+      const rng = document.getElementById('rngExportQuality');
+      const lbl = document.getElementById('lblExportQuality');
+      const q = Math.max(60, Math.min(100, Number(state.exportQuality) || 94));
+      if (rng) {
+        rng.value = q;
+        rng.disabled = !fmt.lossy;
+        rng.style.opacity = fmt.lossy ? '1' : '0.4';
+      }
+      if (lbl) lbl.textContent = fmt.lossy ? `${q}%` : 'Lossless';
+    }
+
+    function encodeBitmap24(canvas, type) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, W, H).data;
+      if (type === 'bmp') {
+        const rowStride = (W * 3 + 3) & ~3;
+        const pixelSize = rowStride * H;
+        const buf = new ArrayBuffer(54 + pixelSize);
+        const dv = new DataView(buf);
+        const bytes = new Uint8Array(buf);
+        dv.setUint8(0, 0x42); dv.setUint8(1, 0x4D);
+        dv.setUint32(2, 54 + pixelSize, true);
+        dv.setUint32(10, 54, true);
+        dv.setUint32(14, 40, true);
+        dv.setInt32(18, W, true);
+        dv.setInt32(22, H, true);
+        dv.setUint16(26, 1, true);
+        dv.setUint16(28, 24, true);
+        dv.setUint32(34, pixelSize, true);
+        for (let y = 0; y < H; y++) {
+          const srcRow = (H - 1 - y) * W * 4;
+          const dstRow = 54 + y * rowStride;
+          for (let x = 0; x < W; x++) {
+            const s = srcRow + x * 4;
+            const d = dstRow + x * 3;
+            bytes[d] = data[s + 2];
+            bytes[d + 1] = data[s + 1];
+            bytes[d + 2] = data[s];
+          }
+        }
+        return new Blob([buf], { type: 'image/bmp' });
+      }
+      // Uncompressed 24-bit TrueColor TGA (bottom-up BGR)
+      const out = new Uint8Array(18 + W * H * 3);
+      out[2] = 2;
+      out[12] = W & 0xff; out[13] = (W >> 8) & 0xff;
+      out[14] = H & 0xff; out[15] = (H >> 8) & 0xff;
+      out[16] = 24;
+      let p = 18;
+      for (let y = H - 1; y >= 0; y--) {
+        const srcRow = y * W * 4;
+        for (let x = 0; x < W; x++) {
+          const s = srcRow + x * 4;
+          out[p++] = data[s + 2];
+          out[p++] = data[s + 1];
+          out[p++] = data[s];
+        }
+      }
+      return new Blob([out], { type: 'image/x-tga' });
+    }
+
+    async function encodeCanvasToBlob(canvas, fmtKey, qualityPct) {
+      const key = EXPORT_FORMATS[fmtKey] ? fmtKey : 'png';
+      const fmt = EXPORT_FORMATS[key];
+      if (key === 'bmp' || key === 'tga') return encodeBitmap24(canvas, key);
+      const q = fmt.lossy ? Math.max(0.6, Math.min(1, (qualityPct || 94) / 100)) : undefined;
+      return new Promise(res => canvas.toBlob(res, fmt.mime, q));
+    }
+
+    async function downloadCurrentImage() {
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const fmtKey = EXPORT_FORMATS[state.exportFormat] ? state.exportFormat : 'png';
+      const fmt = EXPORT_FORMATS[fmtKey];
       const item = activeIndex >= 0 ? queue[activeIndex] : null;
       const canvas = renderSlateCanvas(item);
       const namePart = getEffectiveAssetName(item);
       const versionPart = getEffectiveVersion(item);
-      const filename = `${safeName(namePart)}_${safeName(versionPart)}.png`;
-      canvas.toBlob(blob => {
-        if (!blob) return showToast('Could not encode PNG');
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.download = filename;
-        a.href = url;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast(`Saved ${filename} (${canvas.width}×${canvas.height})`);
-      }, 'image/png');
+      const filename = `${safeName(namePart)}_${safeName(versionPart)}.${fmt.ext}`;
+      const blob = await encodeCanvasToBlob(canvas, fmtKey, state.exportQuality);
+      if (!blob) return showToast(`Could not encode ${fmt.label}`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(`Saved ${filename} (${canvas.width}×${canvas.height})`);
+    }
+
+    function downloadCurrentPNG() {
+      return downloadCurrentImage();
     }
 
     async function downloadCurrentVideo() {
@@ -4129,15 +4265,88 @@
       }, 'image/png');
     }
 
+    async function batchSaveDirect() {
+      if (isExporting) return;
+      if (queue.length === 0) return showToast('Add at least 1 image or video to Batch Queue');
+
+      const fmtKey = EXPORT_FORMATS[state.exportFormat] ? state.exportFormat : 'png';
+      const fmt = EXPORT_FORMATS[fmtKey];
+      exportAbortRequested = false;
+      isExporting = true;
+      const btnDir = document.getElementById('btnBatchDirectSave');
+      const btnZip = document.getElementById('btnBatchExport');
+      if (btnDir) btnDir.disabled = true;
+      if (btnZip) btnZip.disabled = true;
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+      const wrap = document.getElementById('batchProgressWrap');
+      const bar = document.getElementById('batchProgressBar');
+      const pct = document.getElementById('batchProgressPct');
+      const lbl = document.getElementById('batchProgressLabel');
+      wrap.classList.remove('hidden');
+
+      try {
+        const padDigits = Math.max(2, String(queue.length).length);
+        for (let i = 0; i < queue.length; i++) {
+          if (exportAbortRequested) throw new Error('Export cancelled');
+          const item = queue[i];
+          const assetName = getEffectiveAssetName(item);
+          const versionStr = getEffectiveVersion(item);
+          const prefix = `${String(i + 1).padStart(padDigits, '0')}_${safeName(assetName)}_${safeName(versionStr)}`;
+
+          let blob, ext;
+          if (item.kind === 'video') {
+            const vidRes = await renderVideoItemToBlob(item, vp => {
+              const overall = Math.round(((i + vp) / queue.length) * 100);
+              lbl.textContent = `Saving video ${i + 1}/${queue.length}: ${assetName}`;
+              bar.style.width = `${overall}%`;
+              pct.textContent = `${overall}%`;
+            });
+            blob = vidRes.blob;
+            ext = vidRes.ext;
+          } else {
+            const p = Math.round(((i + 1) / queue.length) * 100);
+            lbl.textContent = `Saving ${fmt.label} ${i + 1}/${queue.length}: ${assetName}`;
+            bar.style.width = `${p}%`;
+            pct.textContent = `${p}%`;
+            const canvas = renderSlateCanvas(item);
+            blob = await encodeCanvasToBlob(canvas, fmtKey, state.exportQuality);
+            ext = fmt.ext;
+          }
+
+          if (!blob) throw new Error(`Failed to encode ${prefix}.${ext}`);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${prefix}.${ext}`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 8000);
+          await new Promise(res => setTimeout(res, 220));
+        }
+        showToast(`Saved ${queue.length} files directly (${fmt.label})!`);
+      } catch (err) {
+        showToast(err.message || 'Direct save failed');
+      } finally {
+        isExporting = false;
+        if (btnDir) btnDir.disabled = false;
+        if (btnZip) btnZip.disabled = false;
+        setTimeout(() => { wrap.classList.add('hidden'); bar.style.width = '0%'; }, 1000);
+      }
+    }
+
     async function batchExportZip() {
       if (isExporting) return;
       if (queue.length === 0) return showToast('Add at least 1 image or video to Batch Queue');
       if (typeof JSZip === 'undefined') return showToast('JSZip library failed to load');
 
+      const fmtKey = EXPORT_FORMATS[state.exportFormat] ? state.exportFormat : 'png';
+      const fmt = EXPORT_FORMATS[fmtKey];
       exportAbortRequested = false;
       isExporting = true;
       const btn = document.getElementById('btnBatchExport');
+      const btnDir = document.getElementById('btnBatchDirectSave');
       btn.disabled = true;
+      if (btnDir) btnDir.disabled = true;
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
       const wrap = document.getElementById('batchProgressWrap');
@@ -4166,13 +4375,13 @@
             zip.file(`${prefix}.${ext}`, blob);
           } else {
             const p = Math.round(((i + 1) / queue.length) * 100);
-            lbl.textContent = `Processing ${i + 1} / ${queue.length}: ${assetName}`;
+            lbl.textContent = `Processing ${fmt.label} ${i + 1} / ${queue.length}: ${assetName}`;
             bar.style.width = `${p}%`;
             pct.textContent = `${p}%`;
 
             const canvas = renderSlateCanvas(item);
-            const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-            zip.file(`${prefix}.png`, blob);
+            const blob = await encodeCanvasToBlob(canvas, fmtKey, state.exportQuality);
+            zip.file(`${prefix}.${fmt.ext}`, blob);
             await new Promise(res => setTimeout(res, 15));
           }
         }
@@ -4185,12 +4394,13 @@
         a.download = `${safeName(state.project)}_Review_Batch_${state.dateISO}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast(`Batch export complete (${queue.length} items)!`);
+        showToast(`Batch ZIP complete (${queue.length} items · ${fmt.label})!`);
       } catch (err) {
         showToast(err.message || 'Batch export failed');
       } finally {
         isExporting = false;
         btn.disabled = false;
+        if (btnDir) btnDir.disabled = false;
         setTimeout(() => { wrap.classList.add('hidden'); bar.style.width = '0%'; }, 1000);
       }
     }
@@ -4368,12 +4578,43 @@
         if (activeBubbleId) { e.preventDefault(); deleteSelectedBubble(); }
         else if (activeIndex >= 0) { e.preventDefault(); removeQueueItem(null, activeIndex); }
       }
-      else if (e.key === ' ' && activeIndex >= 0 && queue[activeIndex]?.kind === 'video') {
+      else if (e.key === ' ') {
         e.preventDefault();
-        toggleVideoPlay();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+        if (!isSpaceDown) {
+          isSpaceDown = true;
+          spaceDidDrag = false;
+          const sw = document.getElementById('slateWrapper');
+          const dz = document.getElementById('dropZone');
+          if (sw) sw.style.cursor = 'grab';
+          if (dz) dz.style.cursor = 'grab';
+        }
       }
       else if (e.key.toLowerCase() === 'r' && activeIndex >= 0) { e.preventDefault(); resetFraming(); }
       else if (e.key.toLowerCase() === 'b') { e.preventDefault(); addBubble(); }
+    });
+
+    window.addEventListener('keyup', e => {
+      if (e.key === ' ') {
+        const wasDragged = spaceDidDrag || slatePanState.active;
+        isSpaceDown = false;
+        spaceDidDrag = false;
+        const sw = document.getElementById('slateWrapper');
+        const dz = document.getElementById('dropZone');
+        if (sw) sw.style.cursor = '';
+        if (dz) dz.style.cursor = activeIndex >= 0 ? 'grab' : 'pointer';
+        if (!wasDragged && !isTypingTarget(document.activeElement) && activeIndex >= 0 && queue[activeIndex]?.kind === 'video') {
+          toggleVideoPlay();
+        }
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      isSpaceDown = false;
+      spaceDidDrag = false;
+      slatePanState.active = false;
+      const sw = document.getElementById('slateWrapper');
+      if (sw) sw.style.cursor = '';
     });
 
     window.addEventListener('paste', e => {
@@ -4410,6 +4651,7 @@
       setBgTone(state.bgTone, false);
       setTemplateAspect(state.aspect, false);
       setResolutionTier(state.resTier, false);
+      setExportFormat(state.exportFormat || 'png', false);
       renderDropdownControls();
       renderVersionStageSelect();
       loadDefaultLogos();
@@ -4437,9 +4679,10 @@
       }
       if (slateWrapEl) {
         slateWrapEl.addEventListener('mousedown', e => {
-          if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.altKey))) {
+          if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.altKey || isSpaceDown))) {
             e.preventDefault();
             e.stopPropagation();
+            if (isSpaceDown) spaceDidDrag = true;
             slatePanState = {
               active: true,
               startX: e.clientX,
