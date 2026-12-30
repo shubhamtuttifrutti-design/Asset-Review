@@ -851,30 +851,36 @@
             </div>
           </div>
 
-          <!-- Font Size Increase/Decrease & Uniform Scale -->
-          <div class="grid grid-cols-2 gap-2">
-            <div class="space-y-1">
-              <span class="text-[9px] font-mono text-zinc-400 uppercase">Font Size</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="nudgeBubbleFontSize(-2)" title="Decrease font size"
-                  class="px-2 py-1 rounded bg-[#181a1f] hover:bg-[#2a2e38] border border-[#2e323c] text-[11px] font-bold text-white">A−</button>
-                <input id="inBubbleFontSize" type="number" min="10" max="96" step="1"
-                  oninput="updateSelectedBubble('fontSize', Math.max(10, Math.min(96, Number(this.value) || 30)))"
-                  class="w-full min-w-0 text-center px-1 py-1 rounded bg-[#181a1f] border border-[#2e323c] text-xs font-mono text-[#facc15] focus:outline-none focus:border-[#facc15]" />
-                <button type="button" onclick="nudgeBubbleFontSize(2)" title="Increase font size"
-                  class="px-2 py-1 rounded bg-[#181a1f] hover:bg-[#2a2e38] border border-[#2e323c] text-[11px] font-bold text-white">A+</button>
+          <!-- Font Size Slider (0..96) & Uniform Shape Scale -->
+          <div class="space-y-2">
+            <div class="space-y-1 bg-[#181a1f] px-2 py-1.5 rounded-md border border-[#262932]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[9px] font-mono text-zinc-400 uppercase">Font Size (Independent)</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="nudgeBubbleFontSize(-2)" title="Decrease font size"
+                    class="px-1.5 py-0.5 rounded bg-[#111214] hover:bg-[#2a2e38] border border-[#2e323c] text-[10px] font-bold text-white">A−</button>
+                  <input id="inBubbleFontSize" type="number" min="0" max="96" step="1"
+                    oninput="setBubbleFontSize(this.value)"
+                    class="w-11 text-center px-1 py-0.5 rounded bg-[#111214] border border-[#2e323c] text-xs font-mono text-[#facc15] focus:outline-none focus:border-[#facc15]" />
+                  <button type="button" onclick="nudgeBubbleFontSize(2)" title="Increase font size"
+                    class="px-1.5 py-0.5 rounded bg-[#111214] hover:bg-[#2a2e38] border border-[#2e323c] text-[10px] font-bold text-white">A+</button>
+                </div>
               </div>
+              <input id="rngBubbleFontSize" type="range" min="0" max="96" step="1" value="30"
+                oninput="setBubbleFontSize(this.value)"
+                class="w-full accent-[#facc15] h-5" />
             </div>
-            <div class="space-y-1">
+
+            <div class="space-y-0.5">
               <div class="flex items-center justify-between">
-                <span class="text-[9px] font-mono text-zinc-400 uppercase">Scale</span>
-                <button type="button" onclick="resetSelectedBubbleScale()" title="Reset all scales (1.00×)" class="text-[9px] font-mono text-[#facc15] hover:underline">
+                <span class="text-[9px] font-mono text-zinc-400 uppercase">Shape Scale (Uniform)</span>
+                <button type="button" onclick="resetSelectedBubbleScale()" title="Reset all shape scales (1.00×)" class="text-[9px] font-mono text-[#facc15] hover:underline">
                   <span id="bubbleScaleVal">1.00×</span> ↺
                 </button>
               </div>
-              <input id="rngBubbleScale" type="range" min="0.4" max="3.0" step="0.05" value="1"
+              <input id="rngBubbleScale" type="range" min="0.15" max="10.0" step="0.05" value="1"
                 oninput="updateSelectedBubble('scale', Number(this.value))"
-                class="w-full accent-[#facc15] h-6" />
+                class="w-full accent-[#facc15] h-5" />
             </div>
           </div>
 
@@ -2318,8 +2324,9 @@
 
     function getBubbleProps(b) {
       const legacyFs = b.size === 'lg' ? 42 : (b.size === 'sm' ? 22 : 30);
-      const fontSize = Math.max(10, Math.min(96, Number(b.fontSize) || legacyFs));
-      const scale = Math.max(0.4, Math.min(3.0, Number(b.scale) || 1));
+      const rawFs = (b.fontSize !== undefined && b.fontSize !== null && b.fontSize !== '') ? Number(b.fontSize) : legacyFs;
+      const fontSize = Number.isNaN(rawFs) ? legacyFs : Math.max(0, Math.min(96, rawFs));
+      const scale = Math.max(0.15, Math.min(10.0, Number(b.scale) || 1));
       const scaleX = Math.max(0.15, Math.min(12.0, Number(b.scaleX) || 1));
       const scaleY = Math.max(0.15, Math.min(12.0, Number(b.scaleY) || 1));
       const opacity = b.opacity === undefined ? 100 : Math.max(15, Math.min(100, Number(b.opacity)));
@@ -2413,11 +2420,17 @@
       renderBubbles();
     }
 
+    function setBubbleFontSize(val) {
+      const parsed = Number(val);
+      const clamped = Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(96, parsed));
+      updateSelectedBubble('fontSize', clamped);
+    }
+
     function nudgeBubbleFontSize(delta) {
       const sel = findBubbleInActive(activeBubbleId);
       if (!sel) return;
       const cur = getBubbleProps(sel).fontSize;
-      updateSelectedBubble('fontSize', Math.max(10, Math.min(96, cur + delta)));
+      updateSelectedBubble('fontSize', Math.max(0, Math.min(96, cur + delta)));
     }
 
     function resetSelectedBubbleScale() {
@@ -2539,19 +2552,25 @@
       activeBubbleId = id;
       const b = findBubbleInActive(id);
       if (!b) return;
+      const frameRect = document.getElementById('slateFrame').getBoundingClientRect();
+      const frameMinPx = Math.max(200, Math.min(frameRect.width, frameRect.height));
+      const p = getBubbleProps(b);
+      const shapeRef = Math.max(16, p.fontSize);
+      const basePadAvgPx = ((shapeRef * 0.31) / 1080) * frameMinPx;
       const bubbleEl = e.currentTarget.parentElement;
       const rect = bubbleEl.getBoundingClientRect();
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
-      const origDist = Math.max(10, Math.hypot(e.clientX - centerX, e.clientY - centerY));
       bubbleScaleState = {
         active: true,
         mode: 'uniform',
         bubbleId: id,
         centerX,
         centerY,
-        origDist,
-        origScale: getBubbleProps(b).scale,
+        origAbsX: Math.abs(e.clientX - centerX),
+        origAbsY: Math.abs(e.clientY - centerY),
+        basePadAvgPx,
+        origScale: p.scale,
       };
       renderBubbles();
     }
@@ -2565,8 +2584,8 @@
       const frameRect = document.getElementById('slateFrame').getBoundingClientRect();
       const frameMinPx = Math.max(200, Math.min(frameRect.width, frameRect.height));
       const p = getBubbleProps(b);
-      const effPx = p.fontSize * p.scale;
-      const baseRefPad = axis === 'x' ? effPx * 0.44 : effPx * 0.18;
+      const shapeRef = Math.max(16, p.fontSize);
+      const baseRefPad = axis === 'x' ? shapeRef * 0.44 * p.scale : shapeRef * 0.18 * p.scale;
       const basePadPx = (baseRefPad / 1080) * frameMinPx;
       const curAxisScale = axis === 'x' ? p.scaleX : p.scaleY;
       bubbleScaleState = {
@@ -2599,26 +2618,30 @@
       const list = getEffectiveBubbles(item);
       document.getElementById('bubbleCountPill').textContent = list.length;
 
-      // Render on Canvas Overlay using 1080p-anchored cqmin units with zero inner template whitespace
+      // Render on Canvas Overlay using 1080p-anchored cqmin units; fontSize is decoupled from shape scale
       const layer = document.getElementById('bubbleLayer');
       layer.innerHTML = list.map(b => {
         const pal = BUBBLE_COLORS[b.color] || BUBBLE_COLORS.yellow;
         const p = getBubbleProps(b);
-        const effPx = p.fontSize * p.scale;
+        const shapeRef = Math.max(16, p.fontSize);
+        const shapeUnit = shapeRef * p.scale;
         const toCqmin = px => `${((px / 1080) * 100).toFixed(3)}cqmin`;
-        const fsCss = toCqmin(effPx);
-        const padYCss = toCqmin(effPx * 0.18 * p.scaleY);
-        const padXCss = toCqmin(effPx * 0.44 * p.scaleX);
-        const radCss = b.shape === 'pill' ? '9999px' : (b.shape === 'box' ? toCqmin(effPx * 0.40) : toCqmin(effPx * 0.14));
-        const borderCss = p.outline ? `${toCqmin(effPx * 0.095)} solid ${p.outlineColor}` : 'none';
+        const fsCss = p.fontSize <= 0 ? '0px' : toCqmin(p.fontSize);
+        const padYCss = toCqmin(shapeUnit * 0.18 * p.scaleY);
+        const padXCss = toCqmin(shapeUnit * 0.44 * p.scaleX);
+        const radCss = b.shape === 'pill' ? '9999px' : (b.shape === 'box' ? toCqmin(shapeUnit * 0.40) : toCqmin(shapeUnit * 0.14));
+        const borderCss = p.outline ? `${toCqmin(shapeUnit * 0.095)} solid ${p.outlineColor}` : 'none';
         const isSel = b.id === activeBubbleId;
         const bgCss = hexToRgba(pal.bg, p.opacity);
         const textAlignCls = p.align === 'left' ? 'text-left' : 'text-center';
         const selOutlineCss = isSel ? 'outline:1.5px dashed #facc15;outline-offset:2px;' : '';
+        const textSpanHtml = p.fontSize <= 0
+          ? `<span class="hidden"></span>`
+          : `<span class="whitespace-pre-wrap ${textAlignCls}">${escapeHtml(b.text)}</span>`;
         const controlsHtml = isSel
-          ? `<button onmousedown="event.stopPropagation()" onclick="deleteSelectedBubble('${b.id}')" title="Delete bubble" class="z-20 absolute -top-2.5 -right-2.5 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] leading-none flex items-center justify-center shadow cursor-pointer">✕</button><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'x', 1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleX', 1)" title="Drag to scale horizontally (dbl-click reset)" class="z-10 absolute top-1/2 -right-1 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-ew-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'x', -1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleX', 1)" title="Drag to scale horizontally (dbl-click reset)" class="z-10 absolute top-1/2 -left-1 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-ew-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'y', 1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleY', 1)" title="Drag to scale vertically (dbl-click reset)" class="z-10 absolute left-1/2 -bottom-1 -translate-x-1/2 w-3 h-1.5 rounded-sm bg-[#facc15] border border-black shadow cursor-ns-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'y', -1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleY', 1)" title="Drag to scale vertically (dbl-click reset)" class="z-10 absolute left-1/2 -top-1 -translate-x-1/2 w-3 h-1.5 rounded-sm bg-[#facc15] border border-black shadow cursor-ns-resize"></div><div onmousedown="onBubbleScaleMouseDown(event, '${b.id}')" ondblclick="event.stopPropagation(); resetSelectedBubbleScale()" title="Drag corner to scale size (dbl-click reset all)" class="z-20 absolute -bottom-1.5 -right-1.5 w-2.5 h-2.5 rounded-sm bg-[#facc15] border border-black shadow cursor-nwse-resize"></div><span class="pointer-events-none absolute -top-5 left-0 px-1 rounded bg-black/85 text-[#facc15] text-[9px] font-mono leading-tight whitespace-nowrap">${p.scale.toFixed(2)}× · W:${p.scaleX.toFixed(1)} H:${p.scaleY.toFixed(1)}</span>`
+          ? `<button onmousedown="event.stopPropagation()" onclick="deleteSelectedBubble('${b.id}')" title="Delete bubble" class="z-20 absolute -top-2.5 -right-2.5 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] leading-none flex items-center justify-center shadow cursor-pointer">✕</button><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'x', 1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleX', 1)" title="Drag to scale horizontally (dbl-click reset)" class="z-10 absolute top-1/2 -right-1 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-ew-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'x', -1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleX', 1)" title="Drag to scale horizontally (dbl-click reset)" class="z-10 absolute top-1/2 -left-1 -translate-y-1/2 w-1.5 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-ew-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'y', 1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleY', 1)" title="Drag to scale vertically (dbl-click reset)" class="z-10 absolute left-1/2 -bottom-1 -translate-x-1/2 w-3 h-1.5 rounded-sm bg-[#facc15] border border-black shadow cursor-ns-resize"></div><div onmousedown="onBubbleAxisScaleMouseDown(event, '${b.id}', 'y', -1)" ondblclick="event.stopPropagation(); updateSelectedBubble('scaleY', 1)" title="Drag to scale vertically (dbl-click reset)" class="z-10 absolute left-1/2 -top-1 -translate-x-1/2 w-3 h-1.5 rounded-sm bg-[#facc15] border border-black shadow cursor-ns-resize"></div><div onmousedown="onBubbleScaleMouseDown(event, '${b.id}')" ondblclick="event.stopPropagation(); resetSelectedBubbleScale()" title="Drag corner to scale shape only (dbl-click reset)" class="z-20 absolute -bottom-1.5 -right-1.5 w-2.5 h-2.5 rounded-sm bg-[#facc15] border border-black shadow cursor-nwse-resize"></div><span class="pointer-events-none absolute -top-5 left-0 px-1 rounded bg-black/85 text-[#facc15] text-[9px] font-mono leading-tight whitespace-nowrap">${p.scale.toFixed(2)}× · W:${p.scaleX.toFixed(1)} H:${p.scaleY.toFixed(1)}</span>`
           : '';
-        return `<div onmousedown="onBubbleMouseDown(event, '${b.id}')" ondblclick="onBubbleDblClick(event, '${b.id}')" onclick="event.stopPropagation()" style="left:${b.x * 100}%;top:${b.y * 100}%;transform:translate(-50%,-50%);width:max-content;max-width:78%;background:${bgCss};color:${pal.text};border:${borderCss};border-radius:${radCss};padding:${padYCss} ${padXCss};font-size:${fsCss};line-height:1.08;${selOutlineCss}" class="pointer-events-auto absolute cursor-move select-none font-bold shadow-md inline-flex items-center justify-center"><span class="whitespace-pre-wrap ${textAlignCls}">${escapeHtml(b.text)}</span>${controlsHtml}</div>`;
+        return `<div onmousedown="onBubbleMouseDown(event, '${b.id}')" ondblclick="onBubbleDblClick(event, '${b.id}')" onclick="event.stopPropagation()" style="left:${b.x * 100}%;top:${b.y * 100}%;transform:translate(-50%,-50%);width:max-content;max-width:78%;background:${bgCss};color:${pal.text};border:${borderCss};border-radius:${radCss};padding:${padYCss} ${padXCss};font-size:${fsCss};line-height:1.08;${selOutlineCss}" class="pointer-events-auto absolute cursor-move select-none font-bold shadow-md inline-flex items-center justify-center">${textSpanHtml}${controlsHtml}</div>`;
       }).join('');
 
       // Render Sidebar Bubble List + Editor
@@ -2647,6 +2670,7 @@
         if (document.activeElement !== ta) ta.value = sel.text;
         document.getElementById('selBubbleShape').value = sel.shape || 'pill';
         document.getElementById('inBubbleFontSize').value = sp.fontSize;
+        document.getElementById('rngBubbleFontSize').value = sp.fontSize;
         document.getElementById('rngBubbleScale').value = sp.scale;
         document.getElementById('bubbleScaleVal').textContent = `${sp.scale.toFixed(2)}×`;
         document.getElementById('rngBubbleScaleX').value = sp.scaleX;
@@ -3025,9 +3049,10 @@
           renderBubbles();
           return;
         }
-        const curDist = Math.max(6, Math.hypot(e.clientX - bubbleScaleState.centerX, e.clientY - bubbleScaleState.centerY));
-        const rawScale = bubbleScaleState.origScale * (curDist / bubbleScaleState.origDist);
-        const nextScale = Math.round(Math.max(0.4, Math.min(3.0, rawScale)) * 20) / 20;
+        const dx = Math.abs(e.clientX - bubbleScaleState.centerX) - bubbleScaleState.origAbsX;
+        const dy = Math.abs(e.clientY - bubbleScaleState.centerY) - bubbleScaleState.origAbsY;
+        const delta = (dx + dy) / 2;
+        const nextScale = Math.round(Math.max(0.15, Math.min(10.0, bubbleScaleState.origScale + delta / bubbleScaleState.basePadAvgPx)) * 50) / 50;
         getTargetBubbleLists().forEach(arr => {
           const b = arr.find(x => x.id === bubbleScaleState.bubbleId);
           if (b) b.scale = nextScale;
@@ -3537,25 +3562,28 @@
       bubbles.forEach(b => {
         const pal = BUBBLE_COLORS[b.color] || BUBBLE_COLORS.yellow;
         const p = getBubbleProps(b);
-        const effPx = p.fontSize * p.scale;
-        const fontSize = Math.round(effPx * baseScale);
-        const padX = Math.round(effPx * 0.44 * p.scaleX * baseScale);
-        const padY = Math.round(effPx * 0.18 * p.scaleY * baseScale);
+        const shapeRef = Math.max(16, p.fontSize);
+        const shapeUnit = shapeRef * p.scale;
+        const fontSize = p.fontSize <= 0 ? 0 : Math.round(p.fontSize * baseScale);
+        const padX = Math.round(shapeUnit * 0.44 * p.scaleX * baseScale);
+        const padY = Math.round(shapeUnit * 0.18 * p.scaleY * baseScale);
 
         ctx.save();
-        ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+        ctx.font = `700 ${fontSize || 1}px Inter, sans-serif`;
         const lines = p.lines;
-        const lineH = fontSize * 1.08;
+        const lineH = fontSize <= 0 ? 0 : fontSize * 1.08;
         let maxTextW = 0;
-        lines.forEach(ln => { maxTextW = Math.max(maxTextW, ctx.measureText(ln).width); });
+        if (fontSize > 0) {
+          lines.forEach(ln => { maxTextW = Math.max(maxTextW, ctx.measureText(ln).width); });
+        }
 
         const boxW = maxTextW + padX * 2;
-        const boxH = lines.length * lineH + padY * 2;
+        const boxH = (fontSize <= 0 ? 0 : lines.length * lineH) + padY * 2;
         const cx = b.x * W;
         const cy = bodyY + b.y * bodyH;
         const bx = cx - boxW / 2;
         const by = cy - boxH / 2;
-        const rad = b.shape === 'pill' ? boxH / 2 : (b.shape === 'box' ? Math.round(effPx * 0.40 * baseScale) : Math.round(effPx * 0.14 * baseScale));
+        const rad = b.shape === 'pill' ? boxH / 2 : (b.shape === 'box' ? Math.round(shapeUnit * 0.40 * baseScale) : Math.round(shapeUnit * 0.14 * baseScale));
 
         ctx.shadowColor = 'rgba(0,0,0,0.40)';
         ctx.shadowBlur = Math.round(10 * baseScale);
@@ -3568,19 +3596,21 @@
         ctx.shadowColor = 'transparent';
         if (p.outline) {
           ctx.strokeStyle = p.outlineColor;
-          ctx.lineWidth = Math.max(1.2, effPx * 0.095 * baseScale);
+          ctx.lineWidth = Math.max(1.2, shapeUnit * 0.095 * baseScale);
           ctx.stroke();
         }
 
-        const textStartX = bx + padX;
-        ctx.fillStyle = pal.text;
-        ctx.textAlign = p.align === 'left' ? 'left' : 'center';
-        ctx.textBaseline = 'middle';
-        const drawX = p.align === 'left' ? textStartX : (textStartX + maxTextW / 2);
-        lines.forEach((ln, li) => {
-          const ly = by + padY + lineH * (li + 0.5);
-          ctx.fillText(ln, drawX, ly);
-        });
+        if (fontSize > 0) {
+          const textStartX = bx + padX;
+          ctx.fillStyle = pal.text;
+          ctx.textAlign = p.align === 'left' ? 'left' : 'center';
+          ctx.textBaseline = 'middle';
+          const drawX = p.align === 'left' ? textStartX : (textStartX + maxTextW / 2);
+          lines.forEach((ln, li) => {
+            const ly = by + padY + lineH * (li + 0.5);
+            ctx.fillText(ln, drawX, ly);
+          });
+        }
         ctx.restore();
       });
     }
