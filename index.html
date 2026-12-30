@@ -283,10 +283,12 @@
             </div>
 
             <!-- RIGHT SECTION: Lead Review Status Pill + Date Yellow Pill -->
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span id="pvStatusPill" class="hidden font-extrabold slate-date-txt px-[1.1vw] sm:px-2.5 py-[0.45%] rounded-full whitespace-nowrap"></span>
-              <div class="relative bg-[#facc15] text-black font-extrabold slate-date-txt px-[1.35%] py-[0.55%] rounded-full whitespace-nowrap shrink-0 hover:bg-yellow-300 transition cursor-pointer overflow-hidden">
-                <span id="pvDatePill">DATE : 23-12-2026</span>
+            <div class="flex items-center gap-[0.8cqw] shrink-0">
+              <span id="pvStatusPill" style="padding: clamp(3px, 0.55cqw, 10px) clamp(10px, 1.35cqw, 24px); line-height: 1.15;"
+                class="hidden font-extrabold slate-date-txt rounded-full whitespace-nowrap"></span>
+              <div style="padding: clamp(3px, 0.55cqw, 10px) clamp(11px, 1.5cqw, 28px); line-height: 1.15;"
+                class="relative bg-[#facc15] text-black font-extrabold slate-date-txt rounded-full whitespace-nowrap shrink-0 hover:bg-yellow-300 transition cursor-pointer overflow-hidden">
+                <span id="pvDatePill" class="inline-block">DATE : 23-12-2026</span>
                 <input id="slateDateOverlay" type="date" onchange="onDateChange(this.value)" title="Click to open calendar"
                   class="date-overlay-input absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
               </div>
@@ -751,6 +753,7 @@
             <button onclick="addBubblePreset('Reduce Tris', 'yellow')" class="px-2 py-0.5 rounded bg-[#facc15]/20 hover:bg-[#facc15]/35 text-[10px] font-semibold text-[#facc15]">+ Reduce Tris</button>
             <button onclick="addBubblePreset('Roughness Pass', 'blue')" class="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/35 text-[10px] font-semibold text-blue-300">+ Roughness</button>
             <button onclick="addBubblePreset('Approved ✓', 'green')" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-[10px] font-semibold text-emerald-300">+ Approved ✓</button>
+            <button onclick="addBubblePreset('• Fix UV seam\n• Check smoothing', 'dark', { bullets: true, shape: 'box' })" class="px-2 py-0.5 rounded bg-zinc-700/60 hover:bg-zinc-600/80 text-[10px] font-semibold text-zinc-100">+ • Bullet Note</button>
           </div>
         </div>
 
@@ -768,9 +771,23 @@
             </div>
           </div>
 
-          <textarea id="inBubbleText" rows="2" oninput="updateSelectedBubble('text', this.value)"
-            placeholder="Type callout text..."
-            class="w-full px-2.5 py-1.5 rounded-md bg-[#181a1f] border border-[#2e323c] text-xs text-white focus:outline-none focus:border-[#facc15] resize-none"></textarea>
+          <!-- Formatting Bar: Auto-Bullets + Align -->
+          <div class="flex items-center justify-between gap-1.5">
+            <button id="btnBubbleBullets" type="button" onclick="toggleBubbleBullets()" title="Toggle auto-bullets (Enter adds next bullet)"
+              class="text-[10px] font-mono font-bold px-2 py-1 rounded border border-[#2e323c] bg-[#181a1f] text-zinc-300 hover:border-[#facc15] transition">• Bullets</button>
+            <div class="flex items-center gap-0.5 bg-[#181a1f] p-0.5 rounded border border-[#2e323c]">
+              <button type="button" data-balign="auto" onclick="updateSelectedBubble('align', 'auto')" title="Auto align"
+                class="text-[10px] font-mono px-1.5 py-0.5 rounded text-zinc-400">Auto</button>
+              <button type="button" data-balign="left" onclick="updateSelectedBubble('align', 'left')" title="Align left"
+                class="text-[10px] font-mono px-1.5 py-0.5 rounded text-zinc-400">L</button>
+              <button type="button" data-balign="center" onclick="updateSelectedBubble('align', 'center')" title="Align center"
+                class="text-[10px] font-mono px-1.5 py-0.5 rounded text-zinc-400">C</button>
+            </div>
+          </div>
+
+          <textarea id="inBubbleText" rows="3" oninput="updateSelectedBubble('text', this.value)" onkeydown="onBubbleTextKeyDown(event)"
+            placeholder="Type callout text... (Enable • Bullets so Enter adds next bullet)"
+            class="w-full px-2.5 py-1.5 rounded-md bg-[#181a1f] border border-[#2e323c] text-xs text-white focus:outline-none focus:border-[#facc15] resize-y leading-snug"></textarea>
 
           <!-- Color Swatches -->
           <div class="flex items-center justify-between">
@@ -785,7 +802,34 @@
             </div>
           </div>
 
-          <!-- Style & Size -->
+          <!-- Font Size Increase/Decrease & Mouse Scale -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <span class="text-[9px] font-mono text-zinc-400 uppercase">Font Size</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="nudgeBubbleFontSize(-2)" title="Decrease font size"
+                  class="px-2 py-1 rounded bg-[#181a1f] hover:bg-[#2a2e38] border border-[#2e323c] text-[11px] font-bold text-white">A−</button>
+                <input id="inBubbleFontSize" type="number" min="10" max="48" step="1"
+                  oninput="updateSelectedBubble('fontSize', Math.max(10, Math.min(48, Number(this.value) || 18)))"
+                  class="w-full min-w-0 text-center px-1 py-1 rounded bg-[#181a1f] border border-[#2e323c] text-xs font-mono text-[#facc15] focus:outline-none focus:border-[#facc15]" />
+                <button type="button" onclick="nudgeBubbleFontSize(2)" title="Increase font size"
+                  class="px-2 py-1 rounded bg-[#181a1f] hover:bg-[#2a2e38] border border-[#2e323c] text-[11px] font-bold text-white">A+</button>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[9px] font-mono text-zinc-400 uppercase">Scale</span>
+                <button type="button" onclick="resetSelectedBubbleScale()" class="text-[9px] font-mono text-[#facc15] hover:underline">
+                  <span id="bubbleScaleVal">1.00×</span> ↺
+                </button>
+              </div>
+              <input id="rngBubbleScale" type="range" min="0.4" max="3.0" step="0.05" value="1"
+                oninput="updateSelectedBubble('scale', Number(this.value))"
+                class="w-full accent-[#facc15] h-6" />
+            </div>
+          </div>
+
+          <!-- Shape & Bg Opacity -->
           <div class="grid grid-cols-2 gap-2">
             <div class="space-y-1">
               <span class="text-[9px] font-mono text-zinc-400 uppercase">Shape</span>
@@ -797,19 +841,19 @@
               </select>
             </div>
             <div class="space-y-1">
-              <span class="text-[9px] font-mono text-zinc-400 uppercase">Size</span>
-              <select id="selBubbleSize" onchange="updateSelectedBubble('size', this.value)"
-                class="w-full px-2 py-1 rounded bg-[#181a1f] border border-[#2e323c] text-xs text-white">
-                <option value="sm">Small</option>
-                <option value="md">Medium</option>
-                <option value="lg">Large</option>
-              </select>
+              <div class="flex items-center justify-between">
+                <span class="text-[9px] font-mono text-zinc-400 uppercase">Bg Opacity</span>
+                <span id="bubbleOpacityVal" class="text-[9px] font-mono text-zinc-300">100%</span>
+              </div>
+              <input id="rngBubbleOpacity" type="range" min="15" max="100" step="5" value="100"
+                oninput="updateSelectedBubble('opacity', Number(this.value))"
+                class="w-full accent-[#facc15] h-6" />
             </div>
           </div>
 
           <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
             <input id="chkBubblePin" type="checkbox" onchange="updateSelectedBubble('pin', this.checked)" class="accent-[#facc15] w-3.5 h-3.5" />
-            Show pointer pin dot
+            Show pointer pin dot · Drag corner handle on canvas to scale
           </label>
         </div>
 
@@ -1136,6 +1180,7 @@
 
     let dragPanState = { active: false, moved: false, startX: 0, startY: 0, origPanX: 0, origPanY: 0 };
     let bubbleDragState = { active: false, bubbleId: null, startX: 0, startY: 0, origX: 0.5, origY: 0.5 };
+    let bubbleScaleState = { active: false, bubbleId: null, centerX: 0, centerY: 0, origDist: 40, origScale: 1 };
 
     function getDefaultState() {
       return {
@@ -2141,19 +2186,44 @@
       return targets.map(it => it.bubbles);
     }
 
-    function addBubblePreset(text, color) {
+    function hexToRgba(hex, opacityPct) {
+      const a = Math.max(0.1, Math.min(1, (opacityPct === undefined ? 100 : Number(opacityPct)) / 100));
+      const clean = String(hex || '#facc15').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const n = parseInt(full, 16);
+      if (Number.isNaN(n)) return hex;
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+    }
+
+    function getBubbleProps(b) {
+      const legacyFs = b.size === 'lg' ? 24 : (b.size === 'sm' ? 14 : 18);
+      const fontSize = Math.max(10, Math.min(48, Number(b.fontSize) || legacyFs));
+      const scale = Math.max(0.4, Math.min(3.0, Number(b.scale) || 1));
+      const opacity = b.opacity === undefined ? 100 : Math.max(15, Math.min(100, Number(b.opacity)));
+      const lines = String(b.text || '').split('\n');
+      const hasBullets = !!b.bullets || lines.some(l => /^\s*[•\-\*]\s+/.test(l));
+      const align = (b.align && b.align !== 'auto') ? b.align : ((lines.length > 1 || hasBullets) ? 'left' : 'center');
+      return { fontSize, scale, opacity, align, lines, hasBullets };
+    }
+
+    function addBubblePreset(text, color, opts) {
       const id = 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       const count = getEffectiveBubbles(activeIndex >= 0 ? queue[activeIndex] : null).length;
       const offset = (count % 5) * 0.05;
+      const o = opts || {};
       const newBubble = {
         id,
         text: text || 'Check Topology / Seam',
         x: Math.min(0.85, 0.5 + offset),
         y: Math.min(0.85, 0.45 + offset),
         color: color || 'yellow',
-        shape: 'pill',
-        size: 'md',
-        pin: true,
+        shape: o.shape || 'pill',
+        fontSize: o.fontSize || 18,
+        scale: o.scale || 1,
+        opacity: o.opacity === undefined ? 100 : o.opacity,
+        align: o.align || 'auto',
+        bullets: !!o.bullets,
+        pin: o.pin === undefined ? true : !!o.pin,
       };
       const lists = getTargetBubbleLists();
       if (lists.length === 0) return showToast('Select at least 1 item in Custom mode');
@@ -2162,7 +2232,7 @@
       activeBubbleId = id;
       setSidebarTab('bubbles');
       renderBubbles();
-      showToast(`Added "${newBubble.text}" — drag anywhere on canvas`);
+      showToast(`Added "${newBubble.text}" — drag to move or drag corner to scale`);
     }
 
     function addBubble() {
@@ -2188,6 +2258,78 @@
       });
       if (queue.length === 0 || editScope === 'all') saveState();
       renderBubbles();
+    }
+
+    function nudgeBubbleFontSize(delta) {
+      const sel = findBubbleInActive(activeBubbleId);
+      if (!sel) return;
+      const cur = getBubbleProps(sel).fontSize;
+      updateSelectedBubble('fontSize', Math.max(10, Math.min(48, cur + delta)));
+    }
+
+    function resetSelectedBubbleScale() {
+      updateSelectedBubble('scale', 1);
+    }
+
+    function toggleBubbleBullets() {
+      const sel = findBubbleInActive(activeBubbleId);
+      if (!sel) return;
+      const nextOn = !sel.bullets;
+      const lines = String(sel.text || '').split('\n');
+      const nextLines = nextOn
+        ? (sel.text.trim() === '' ? ['• '] : lines.map(ln => (!ln.trim() ? '• ' : (/^\s*[•\-\*]\s+/.test(ln) ? ln : `• ${ln}`))))
+        : lines.map(ln => ln.replace(/^\s*•\s*/, ''));
+      const nextText = nextLines.join('\n');
+      getTargetBubbleLists().forEach(arr => {
+        const b = arr.find(x => x.id === activeBubbleId);
+        if (b) {
+          b.bullets = nextOn;
+          b.text = nextText;
+        }
+      });
+      if (queue.length === 0 || editScope === 'all') saveState();
+      renderBubbles();
+      const ta = document.getElementById('inBubbleText');
+      if (ta) {
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
+    }
+
+    function onBubbleTextKeyDown(e) {
+      if (e.key !== 'Enter' || e.shiftKey) return;
+      const sel = findBubbleInActive(activeBubbleId);
+      if (!sel) return;
+      const ta = e.target;
+      const pos = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? pos;
+      const before = ta.value.slice(0, pos);
+      const after = ta.value.slice(end);
+      const curLine = before.split('\n').pop();
+
+      const numMatch = curLine.match(/^(\s*)(\d+)([.)])\s*(.*)$/);
+      const bulMatch = curLine.match(/^(\s*[•\-\*])\s*(.*)$/);
+      if (!sel.bullets && !bulMatch && !numMatch) return;
+
+      e.preventDefault();
+      // Empty bullet line + Enter -> exit bullet cleanly on this line
+      if ((bulMatch && bulMatch[2].trim() === '') || (numMatch && numMatch[4].trim() === '')) {
+        const lineStart = before.lastIndexOf('\n') + 1;
+        const nextVal = before.slice(0, lineStart) + after;
+        ta.value = nextVal;
+        updateSelectedBubble('text', nextVal);
+        ta.setSelectionRange(lineStart, lineStart);
+        return;
+      }
+
+      const prefix = numMatch
+        ? `\n${numMatch[1]}${Number(numMatch[2]) + 1}${numMatch[3]} `
+        : `\n${bulMatch ? bulMatch[1] : '•'} `;
+      const nextVal = before + prefix + after;
+      ta.value = nextVal;
+      updateSelectedBubble('text', nextVal);
+      const nextPos = pos + prefix.length;
+      ta.setSelectionRange(nextPos, nextPos);
     }
 
     function duplicateSelectedBubble() {
@@ -2231,6 +2373,28 @@
       renderBubbles();
     }
 
+    function onBubbleScaleMouseDown(e, id) {
+      e.stopPropagation();
+      e.preventDefault();
+      activeBubbleId = id;
+      const b = findBubbleInActive(id);
+      if (!b) return;
+      const bubbleEl = e.currentTarget.parentElement;
+      const rect = bubbleEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const origDist = Math.max(10, Math.hypot(e.clientX - centerX, e.clientY - centerY));
+      bubbleScaleState = {
+        active: true,
+        bubbleId: id,
+        centerX,
+        centerY,
+        origDist,
+        origScale: getBubbleProps(b).scale,
+      };
+      renderBubbles();
+    }
+
     function onBubbleDblClick(e, id) {
       e.stopPropagation();
       activeBubbleId = id;
@@ -2248,22 +2412,39 @@
       const list = getEffectiveBubbles(item);
       document.getElementById('bubbleCountPill').textContent = list.length;
 
-      // Render on Canvas Overlay
+      // Render on Canvas Overlay using 1080p-anchored cqmin units so pills hug text identically to export
       const layer = document.getElementById('bubbleLayer');
       layer.innerHTML = list.map(b => {
         const pal = BUBBLE_COLORS[b.color] || BUBBLE_COLORS.yellow;
+        const p = getBubbleProps(b);
+        const effPx = p.fontSize * p.scale;
+        const toCqmin = px => `${((px / 1080) * 100).toFixed(3)}cqmin`;
+        const fsCss = toCqmin(effPx);
+        const padYCss = toCqmin(effPx * 0.24);
+        const padXCss = toCqmin(effPx * (b.shape === 'pill' ? 0.56 : 0.44));
+        const radCss = b.shape === 'pill' ? '9999px' : (b.shape === 'box' ? toCqmin(effPx * 0.45) : toCqmin(effPx * 0.16));
+        const dotSizeCss = toCqmin(effPx * 0.34);
+        const dotGapCss = toCqmin(effPx * 0.34);
+        const dotTopCss = p.lines.length > 1 ? toCqmin(effPx * 0.42) : '0';
         const isSel = b.id === activeBubbleId;
-        const radiusCls = b.shape === 'pill' ? 'rounded-full' : (b.shape === 'box' ? 'rounded-lg' : 'rounded-sm');
-        const sizeCls = b.size === 'lg'
-          ? 'text-xs sm:text-sm px-3.5 py-1.5'
-          : (b.size === 'sm' ? 'text-[9px] sm:text-[10px] px-2 py-0.5' : 'text-[10px] sm:text-xs px-2.5 py-1');
+        const bgCss = hexToRgba(pal.bg, p.opacity);
+        const textAlignCls = p.align === 'left' ? 'text-left' : 'text-center';
+
         return `
           <div onmousedown="onBubbleMouseDown(event, '${b.id}')" ondblclick="onBubbleDblClick(event, '${b.id}')" onclick="event.stopPropagation()"
-            style="left:${b.x * 100}%; top:${b.y * 100}%; transform:translate(-50%,-50%); background:${pal.bg}; color:${pal.text}; border-color:${pal.border};"
-            class="pointer-events-auto absolute cursor-move select-none font-bold border shadow-lg whitespace-pre-wrap max-w-[42%] text-center leading-snug ${radiusCls} ${sizeCls} ${isSel ? 'ring-2 ring-[#facc15] ring-offset-2 ring-offset-black/50' : ''}">
-            ${b.pin ? `<span class="inline-block w-2 h-2 rounded-full mr-1 align-middle" style="background:${pal.text};"></span>` : ''}<span>${escapeHtml(b.text)}</span>
-            ${isSel ? `<button onmousedown="event.stopPropagation()" onclick="deleteSelectedBubble('${b.id}')" title="Delete bubble"
-              class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] leading-none flex items-center justify-center shadow">✕</button>` : ''}
+            style="left:${b.x * 100}%; top:${b.y * 100}%; transform:translate(-50%,-50%); width:max-content; max-width:78%; background:${bgCss}; color:${pal.text}; border-color:${pal.border}; border-radius:${radCss}; padding:${padYCss} ${padXCss}; font-size:${fsCss}; line-height:1.18;"
+            class="pointer-events-auto absolute cursor-move select-none font-bold border shadow-md whitespace-pre-wrap ${textAlignCls} ${isSel ? 'ring-1 ring-[#facc15] ring-offset-1 ring-offset-black/40' : ''}">
+            <div class="inline-flex ${p.lines.length > 1 ? 'items-start' : 'items-center'}" style="gap:${dotGapCss};">
+              ${b.pin ? `<span class="rounded-full shrink-0" style="width:${dotSizeCss}; height:${dotSizeCss}; margin-top:${dotTopCss}; background:${pal.text};"></span>` : ''}<span>${escapeHtml(b.text)}</span>
+            </div>
+            ${isSel ? `
+              <button onmousedown="event.stopPropagation()" onclick="deleteSelectedBubble('${b.id}')" title="Delete bubble"
+                class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] leading-none flex items-center justify-center shadow cursor-pointer">✕</button>
+              <div onmousedown="onBubbleScaleMouseDown(event, '${b.id}')" ondblclick="event.stopPropagation(); resetSelectedBubbleScale()"
+                title="Drag to scale bubble (double-click to reset 1.00×)"
+                class="absolute -bottom-1.5 -right-1.5 w-3 h-3 rounded-sm bg-[#facc15] border border-black shadow cursor-nwse-resize"></div>
+              <span class="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 px-1 py-0.2 rounded bg-black/80 text-[#facc15] text-[9px] font-mono leading-tight whitespace-nowrap">${p.scale.toFixed(2)}×</span>
+            ` : ''}
           </div>
         `;
       }).join('');
@@ -2288,11 +2469,32 @@
       const editor = document.getElementById('bubbleEditorCard');
       const sel = findBubbleInActive(activeBubbleId);
       if (sel) {
+        const sp = getBubbleProps(sel);
         editor.classList.remove('hidden');
-        document.getElementById('inBubbleText').value = sel.text;
-        document.getElementById('selBubbleShape').value = sel.shape;
-        document.getElementById('selBubbleSize').value = sel.size;
+        const ta = document.getElementById('inBubbleText');
+        if (document.activeElement !== ta) ta.value = sel.text;
+        document.getElementById('selBubbleShape').value = sel.shape || 'pill';
+        document.getElementById('inBubbleFontSize').value = sp.fontSize;
+        document.getElementById('rngBubbleScale').value = sp.scale;
+        document.getElementById('bubbleScaleVal').textContent = `${sp.scale.toFixed(2)}×`;
+        document.getElementById('rngBubbleOpacity').value = sp.opacity;
+        document.getElementById('bubbleOpacityVal').textContent = `${sp.opacity}%`;
         document.getElementById('chkBubblePin').checked = !!sel.pin;
+
+        const bulBtn = document.getElementById('btnBubbleBullets');
+        if (bulBtn) {
+          bulBtn.className = sel.bullets
+            ? 'text-[10px] font-mono font-bold px-2 py-1 rounded border border-[#facc15] bg-[#facc15]/20 text-[#facc15] transition'
+            : 'text-[10px] font-mono font-bold px-2 py-1 rounded border border-[#2e323c] bg-[#181a1f] text-zinc-300 hover:border-[#facc15] transition';
+        }
+        const curAlign = sel.align || 'auto';
+        editor.querySelectorAll('[data-balign]').forEach(btn => {
+          const on = btn.dataset.balign === curAlign;
+          btn.className = on
+            ? 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#facc15] text-black font-bold'
+            : 'text-[10px] font-mono px-1.5 py-0.5 rounded text-zinc-400 hover:text-white';
+        });
+
         document.querySelectorAll('#bubbleColorSwatches button').forEach(btn => {
           const on = btn.dataset.bcolor === sel.color;
           btn.style.outline = on ? '2px solid #facc15' : 'none';
@@ -2581,6 +2783,18 @@
     }
 
     window.addEventListener('mousemove', e => {
+      if (bubbleScaleState.active) {
+        const curDist = Math.max(6, Math.hypot(e.clientX - bubbleScaleState.centerX, e.clientY - bubbleScaleState.centerY));
+        const rawScale = bubbleScaleState.origScale * (curDist / bubbleScaleState.origDist);
+        const nextScale = Math.round(Math.max(0.4, Math.min(3.0, rawScale)) * 20) / 20;
+        getTargetBubbleLists().forEach(arr => {
+          const b = arr.find(x => x.id === bubbleScaleState.bubbleId);
+          if (b) b.scale = nextScale;
+        });
+        renderBubbles();
+        return;
+      }
+
       if (bubbleDragState.active) {
         const rect = document.getElementById('dropZone').getBoundingClientRect();
         if (!rect.width || !rect.height) return;
@@ -2605,6 +2819,10 @@
     });
 
     window.addEventListener('mouseup', () => {
+      if (bubbleScaleState.active) {
+        bubbleScaleState.active = false;
+        if (queue.length === 0 || editScope === 'all') saveState();
+      }
       if (bubbleDragState.active) {
         bubbleDragState.active = false;
         if (queue.length === 0 || editScope === 'all') saveState();
@@ -3063,21 +3281,23 @@
 
     function drawBubblesOnCanvas(ctx, bubbles, W, bodyY, bodyH) {
       if (!bubbles || !bubbles.length) return;
-      const baseScale = Math.min(W, bodyH * 1.45) / 1080;
+      const frameMin = Math.min(W, Math.round(bodyH / 0.866));
+      const baseScale = frameMin / 1080;
 
       bubbles.forEach(b => {
         const pal = BUBBLE_COLORS[b.color] || BUBBLE_COLORS.yellow;
-        const sizeMult = b.size === 'lg' ? 1.25 : (b.size === 'sm' ? 0.82 : 1.0);
-        const fontSize = Math.round(22 * baseScale * sizeMult);
-        const padX = Math.round(18 * baseScale * sizeMult);
-        const padY = Math.round(10 * baseScale * sizeMult);
-        const dotR = b.pin ? Math.round(5 * baseScale * sizeMult) : 0;
-        const dotGap = b.pin ? Math.round(10 * baseScale * sizeMult) : 0;
+        const p = getBubbleProps(b);
+        const effPx = p.fontSize * p.scale;
+        const fontSize = Math.round(effPx * baseScale);
+        const padX = Math.round(effPx * (b.shape === 'pill' ? 0.56 : 0.44) * baseScale);
+        const padY = Math.round(effPx * 0.24 * baseScale);
+        const dotR = b.pin ? Math.round(effPx * 0.17 * baseScale) : 0;
+        const dotGap = b.pin ? Math.round(effPx * 0.34 * baseScale) : 0;
 
         ctx.save();
         ctx.font = `700 ${fontSize}px Inter, sans-serif`;
-        const lines = String(b.text || '').split('\n');
-        const lineH = fontSize * 1.25;
+        const lines = p.lines;
+        const lineH = fontSize * 1.18;
         let maxTextW = 0;
         lines.forEach(ln => { maxTextW = Math.max(maxTextW, ctx.measureText(ln).width); });
 
@@ -3087,15 +3307,15 @@
         const cy = bodyY + b.y * bodyH;
         const bx = cx - boxW / 2;
         const by = cy - boxH / 2;
-        const rad = b.shape === 'pill' ? boxH / 2 : (b.shape === 'box' ? Math.round(12 * baseScale) : Math.round(4 * baseScale));
+        const rad = b.shape === 'pill' ? boxH / 2 : (b.shape === 'box' ? Math.round(effPx * 0.45 * baseScale) : Math.round(effPx * 0.16 * baseScale));
 
-        ctx.shadowColor = 'rgba(0,0,0,0.45)';
-        ctx.shadowBlur = Math.round(14 * baseScale);
-        ctx.shadowOffsetY = Math.round(4 * baseScale);
+        ctx.shadowColor = 'rgba(0,0,0,0.40)';
+        ctx.shadowBlur = Math.round(10 * baseScale);
+        ctx.shadowOffsetY = Math.round(3 * baseScale);
 
-        ctx.fillStyle = pal.bg;
+        ctx.fillStyle = hexToRgba(pal.bg, p.opacity);
         ctx.strokeStyle = pal.border;
-        ctx.lineWidth = Math.max(1.5, 2 * baseScale);
+        ctx.lineWidth = Math.max(1, 1.5 * baseScale);
         ctx.beginPath();
         ctx.roundRect(bx, by, boxW, boxH, rad);
         ctx.fill();
@@ -3104,19 +3324,21 @@
 
         let textStartX = bx + padX;
         if (b.pin) {
+          const dotY = by + padY + lineH * 0.5;
           ctx.fillStyle = pal.text;
           ctx.beginPath();
-          ctx.arc(bx + padX + dotR, cy, dotR, 0, Math.PI * 2);
+          ctx.arc(bx + padX + dotR, dotY, dotR, 0, Math.PI * 2);
           ctx.fill();
           textStartX += dotR * 2 + dotGap;
         }
 
         ctx.fillStyle = pal.text;
-        ctx.textAlign = 'left';
+        ctx.textAlign = p.align === 'left' ? 'left' : 'center';
         ctx.textBaseline = 'middle';
+        const drawX = p.align === 'left' ? textStartX : (textStartX + maxTextW / 2);
         lines.forEach((ln, li) => {
           const ly = by + padY + lineH * (li + 0.5);
-          ctx.fillText(ln, textStartX, ly);
+          ctx.fillText(ln, drawX, ly);
         });
         ctx.restore();
       });
@@ -3248,9 +3470,9 @@
       // Date Pill + Review Status Pill (right)
       const dateStr = formatDatePill(state.dateISO);
       ctx.font = `800 ${dateFs}px Inter, sans-serif`;
-      const pillPad = Math.round(W * 0.024);
-      const pillW = Math.max(Math.round(topH * 2.3), ctx.measureText(dateStr).width + pillPad);
-      const pillH = Math.round(topH * 0.56);
+      const pillPad = Math.round(W * 0.036);
+      const pillW = Math.max(Math.round(topH * 2.55), ctx.measureText(dateStr).width + pillPad);
+      const pillH = Math.round(topH * 0.62);
       const pillX = W - padX - pillW;
       const pillY = Math.round((topH - pillH) / 2);
       ctx.fillStyle = '#facc15';
@@ -3266,7 +3488,7 @@
       const statusTxt = getEffectiveReviewStatus(item);
       if (statusTxt && STATUS_STYLES[statusTxt]) {
         const stStyle = STATUS_STYLES[statusTxt];
-        const stW = ctx.measureText(statusTxt).width + pillPad * 0.85;
+        const stW = ctx.measureText(statusTxt).width + pillPad * 0.9;
         const stX = pillX - Math.round(W * 0.006) - stW;
         ctx.fillStyle = stStyle.bg;
         ctx.beginPath();
